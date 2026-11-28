@@ -3,7 +3,7 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
-## Unreleased — Import keeps your level / L'import garde ton niveau
+## 1.2.1 — 2026-11-28 — Import keeps your level / L'import garde ton niveau
 
 ### English
 
