@@ -3,11 +3,14 @@ import { mergePrefs } from "./prefs-merge";
 
 const prefs = (state: Record<string, unknown>) => JSON.stringify({ state, version: 2 });
 const timer = (state: Record<string, unknown>) => JSON.stringify({ state, version: 1 });
-const read = (raw: string | undefined) => (JSON.parse(raw ?? "{}") as { state: Record<string, unknown> }).state;
+const read = (raw: string | undefined) =>
+  (JSON.parse(raw ?? "{}") as { state: Record<string, unknown> }).state;
 
 describe("mergePrefs (merge import)", () => {
   it("keeps the higher points, so the mascot's level is never lost", () => {
-    const local = { "atlas-prefs": prefs({ points: 0, theme: "dark", seasonTasks: {}, outfit: {} }) };
+    const local = {
+      "atlas-prefs": prefs({ points: 0, theme: "dark", seasonTasks: {}, outfit: {} }),
+    };
     const backup = {
       "atlas-prefs": prefs({
         points: 1240,
@@ -24,8 +27,12 @@ describe("mergePrefs (merge import)", () => {
   });
 
   it("never lowers what was earned here", () => {
-    const local = { "atlas-prefs": prefs({ points: 900, seasonTasks: { x: 5 }, outfit: { head: "hat" } }) };
-    const backup = { "atlas-prefs": prefs({ points: 300, seasonTasks: { x: 2, y: 1 }, outfit: { head: "cap" } }) };
+    const local = {
+      "atlas-prefs": prefs({ points: 900, seasonTasks: { x: 5 }, outfit: { head: "hat" } }),
+    };
+    const backup = {
+      "atlas-prefs": prefs({ points: 300, seasonTasks: { x: 2, y: 1 }, outfit: { head: "cap" } }),
+    };
     const s = read(mergePrefs(local, backup)["atlas-prefs"]);
     expect(s.points).toBe(900);
     expect(s.seasonTasks).toEqual({ x: 5, y: 1 });
@@ -46,7 +53,10 @@ describe("mergePrefs (merge import)", () => {
   });
 
   it("takes from the backup what this device does not have at all", () => {
-    const out = mergePrefs({}, { "atlas-timer": timer({ sessions: [] }), "atlas.sync.applied": "x" });
+    const out = mergePrefs(
+      {},
+      { "atlas-timer": timer({ sessions: [] }), "atlas.sync.applied": "x" },
+    );
     expect(out["atlas-timer"]).toBeDefined();
     expect(out["atlas.sync.applied"]).toBeUndefined();
   });

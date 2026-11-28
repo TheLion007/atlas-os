@@ -256,8 +256,7 @@ export function MyDataCard() {
       if (mode === "merge") {
         if (job.result?.prefs) await applyImportedPrefs(job.result.prefs);
         await queryClient.invalidateQueries({ queryKey: [] });
-      }
-      else setTimeout(() => void data.restart(), 1800);
+      } else setTimeout(() => void data.restart(), 1800);
     } catch (e) {
       playSound("error");
       setImp({ step: "error", code: (e as { code?: string }).code ?? "failed" });
