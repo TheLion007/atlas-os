@@ -28,6 +28,8 @@ export interface JobResult {
   /** Replace: the new data is ready and takes over at the next start. */
   needsRestart?: boolean;
   summary?: MergeSummary;
+  /** Merge: the backup's interface preferences (points, level, timer sessions…), for the page to merge into its own. */
+  prefs?: Record<string, string>;
 }
 
 const g = globalThis as unknown as { __atlasBackupJob?: JobState; __atlasBackupSeq?: number };
@@ -149,7 +151,7 @@ export function startImport(args: ImportArgs): JobState {
             job.phase = phase;
             job.percent = 45 + Math.round(percent * 0.5);
           });
-          job.result = { mode: "merge", safetyBackup: safety, summary };
+          job.result = { mode: "merge", safetyBackup: safety, summary, prefs: loaded.prefs.keys };
         } finally {
           await backup.close().catch(() => undefined);
         }
