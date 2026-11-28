@@ -3,6 +3,18 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## Unreleased — Import keeps your level / L'import garde ton niveau
+
+### English
+
+- **Importing a backup with "Merge" now brings your assistant's level, your points, your outfits and your timer history along.** Before, only "Replace" did, and a merge left them at zero on the new device.
+- Nothing earned is ever lost: the higher level wins, and the timer sessions of both devices are joined.
+
+### Français
+
+- **Importer une sauvegarde avec « Fusionner » ramène maintenant le niveau de ton assistant, tes points, ses tenues et l'historique du minuteur.** Avant, seul « Remplacer » le faisait, et une fusion les laissait à zéro sur le nouvel appareil.
+- Rien de ce qui a été gagné n'est perdu : le niveau le plus haut l'emporte, et les sessions du minuteur des deux appareils sont réunies.
+
 ## 1.2.0 — 2026-11-19 — 3D assistants / Assistants en 3D
 
 ### English
