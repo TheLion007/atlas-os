@@ -53,6 +53,10 @@ const projectDetailsBase = z.object({
   kind: text(60).min(1).default("general"),
   /** 1 = highest priority, 4 = lowest. */
   priority: z.number().int().min(1).max(4).default(2),
+  /** The owner's planning order: 1 = main project, 2 = secondary… Null: not ranked. */
+  planRank: z.number().int().min(1).max(999).nullable().default(null),
+  /** Padlock: this project, its content and its links never leave the computer. */
+  locked: z.boolean().default(false),
   startDate: isoDate.nullable().default(null),
   targetDate: isoDate.nullable().default(null),
   /** A target, not an estimate: money with provenance is an Estimate object. */

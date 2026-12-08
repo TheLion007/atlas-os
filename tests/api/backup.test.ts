@@ -357,7 +357,17 @@ describe("older and newer backups", () => {
       .sort();
     const latest = files[files.length - 1]!;
     const old = await createMigratedDb({ before: latest });
-    const proj = await make(old, "project", "Ancien projet");
+    // Written in plain SQL: today's service would also write the columns the latest migration
+    // adds, which this older schema does not have yet (the app itself always migrates first).
+    const proj = await asOwner(pgliteDb(old), OWNER, async (tx) => {
+      const [row] = await tx.query<{ id: string }>(
+        "insert into public.objects (type, title, status) values ('project', 'Ancien projet', 'active') returning id",
+      );
+      await tx.query("insert into public.project_details (id, type) values ($1, 'project')", [
+        row!.id,
+      ]);
+      return row!.id;
+    });
     expect(proj).toBeTruthy();
     const dump = Buffer.from(await (await old.dumpDataDir("gzip")).arrayBuffer());
     const manifest = {

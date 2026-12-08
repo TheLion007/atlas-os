@@ -3,6 +3,26 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## Unreleased — Smart planning / Planification intelligente
+
+### English
+
+- **Calendar › Planning: your open tasks spread over the coming days**, in the order you rank your projects (main, secondary…), without missing a deadline that can still be met and without loading a day beyond what you set (4 h by default, Monday to Friday).
+- The plan is recalculated the moment you change a project's rank, a priority or a due date.
+- **The assistant answers "What should I do today?"** from the plan, with or without Ollama; Ollama (still local, still the default) now also sees the plan.
+- **Export to .ics**, readable by any calendar app.
+- **Padlock on projects**: a locked project, its sub-projects and its links are never exported or synced.
+- **Optional Google Calendar and Microsoft Outlook sync, off by default**, behind a clear warning that data then leaves the computer. See docs/PLANNING.md.
+
+### Français
+
+- **Calendrier › Planning : tes tâches ouvertes réparties sur les jours à venir**, dans l'ordre où tu classes tes projets (principal, secondaire…), sans rater une échéance encore tenable et sans charger une journée au-delà de ce que tu as choisi (4 h par défaut, du lundi au vendredi).
+- Le planning se recalcule dès que tu changes l'ordre d'un projet, une priorité ou une échéance.
+- **L'assistant répond à « Qu'est-ce que je fais aujourd'hui ? »** à partir du planning, avec ou sans Ollama ; Ollama (toujours local, toujours par défaut) voit maintenant aussi le planning.
+- **Export .ics**, lisible par toutes les applis d'agenda.
+- **Cadenas sur les projets** : un projet verrouillé, ses sous-projets et ses liens ne sont jamais exportés ni synchronisés.
+- **Synchro optionnelle avec Google Agenda et l'agenda Microsoft, désactivée par défaut**, derrière un avertissement clair : des données quittent alors l'ordinateur. Voir docs/PLANNING.md.
+
 ## 1.2.1 — 2026-11-28 — Import keeps your level / L'import garde ton niveau
 
 ### English

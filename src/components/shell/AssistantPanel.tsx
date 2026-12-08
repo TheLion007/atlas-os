@@ -25,6 +25,10 @@ import { celebrate, useFeedback } from "@/lib/feedback/celebrate";
 import { usePrefs } from "@/lib/feedback/prefs";
 import { playSound } from "@/lib/feedback/sound";
 import { assistantContext, SYSTEM_PROMPT, type OllamaErrorCode } from "@/domain/ollama";
+import { formatFocus } from "@/domain/focus";
+import { todayBrief } from "@/domain/plan-brief";
+import { planFromGraph } from "@/domain/planner";
+import { usePlannerStore } from "@/lib/planner-store";
 import { useOllamaStore } from "@/lib/ollama-store";
 import { OllamaTutorial } from "../ai/OllamaTutorial";
 import { askOllama, useOllama, warmUpModel, type UseOllama } from "../ai/use-ollama";
@@ -48,7 +52,7 @@ function dueOf(n: ApiObject): string | null {
  * what it creates goes there and its answers are about it, until "Global mode" is chosen.
  */
 function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantScope | null }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const graph = useGraph();
   const source = useSource();
   const progress = useProgress(30);
@@ -110,6 +114,12 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
     [nodes],
   );
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const plannerSettings = usePlannerStore((st) => st.settings);
+  // The same plan as the Calendar's "Planning" view: derived, so always up to date.
+  const plan = useMemo(
+    () => planFromGraph(nodes, edges, today, plannerSettings),
+    [nodes, edges, today, plannerSettings],
+  );
   /** What the active context holds (itself included), or null when the whole app is in play. */
   const inside = useMemo(() => {
     if (!active) return null;
@@ -311,6 +321,31 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
     }
   };
 
+  /** "What should I do today?": the plan of the day (or the next planned day), in order. */
+  const dayText = (): string => {
+    const brief = todayBrief(plan);
+    const blocks = (brief?.blocks ?? []).filter((b) => !inside || inside.has(b.taskId));
+    if (!brief || blocks.length === 0) return t("assistant.dayNone");
+    const minutes = blocks.reduce((n, b) => n + b.minutes, 0);
+    const date = new Intl.DateTimeFormat(locale, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }).format(new Date(`${brief.day}T12:00:00Z`));
+    return [
+      brief.isToday
+        ? t("plan.ask.today", { time: formatFocus(minutes) })
+        : t("plan.ask.next", { date, time: formatFocus(minutes) }),
+      ...blocks.map((b) => {
+        const p = b.projectId ? byId.get(b.projectId)?.title : null;
+        return `• ${b.start} ${b.title}${p ? ` (${p})` : ""}${b.late ? ` — ${t("plan.late")}` : ""}`;
+      }),
+      ...(brief.late > 0 && !inside ? [t("plan.ask.late", { count: brief.late })] : []),
+      t("plan.ask.see"),
+    ].join("\n");
+  };
+
   const ask = (kind: "week" | "urgent" | "day") => {
     playSound("click");
     setGroups(null);
@@ -354,9 +389,7 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
           ].join("\n")
         : t("assistant.urgentNone");
     } else {
-      text = open.length
-        ? [t("assistant.day"), ...open.slice(0, 4).map((n) => `• ${n.title}`)].join("\n")
-        : t("assistant.dayNone");
+      text = dayText();
     }
     setReply(text);
     setReplyModel(null);
@@ -383,7 +416,7 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
       [
         {
           role: "system",
-          content: `${SYSTEM_PROMPT}\n\n${assistantContext(nodes, edges, today, active)}`,
+          content: `${SYSTEM_PROMPT}\n\n${assistantContext(nodes, edges, today, active, plan)}`,
         },
         { role: "user", content: text },
       ],

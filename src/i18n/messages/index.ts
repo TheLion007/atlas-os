@@ -11,6 +11,7 @@ import { map } from "./map";
 import { mascot } from "./mascot";
 import { memory } from "./memory";
 import { notes } from "./notes";
+import { plan } from "./plan";
 import { proj } from "./proj";
 import { overview } from "./overview";
 import { rm } from "./rm";
@@ -54,6 +55,7 @@ export const en = {
   ...vault.en,
   ...st.en,
   ...cal.en,
+  ...plan.en,
   ...tm.en,
   ...ai.en,
   ...up.en,
@@ -79,6 +81,7 @@ export const fr = {
   ...vault.fr,
   ...st.fr,
   ...cal.fr,
+  ...plan.fr,
   ...tm.fr,
   ...ai.fr,
   ...up.fr,

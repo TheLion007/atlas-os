@@ -15,7 +15,12 @@ import {
   type CalView,
 } from "@/domain/calendar";
 import { diffDays } from "@/domain/dates";
+import { planFromGraph, projectOrder } from "@/domain/planner";
+import { privateIds } from "@/domain/privacy";
 import { projectColor } from "@/design/palette";
+import { usePlannerStore } from "@/lib/planner-store";
+import { PlanSidebar } from "../planning/PlanSidebar";
+import { PlanView } from "../planning/PlanView";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/cn";
 import { useFeedback } from "@/lib/feedback/celebrate";
@@ -27,12 +32,16 @@ import { ErrorState, LoadingState } from "../ui/states";
 const FIRST_HOUR = 7;
 const LAST_HOUR = 21;
 const ROW = 44;
-const VIEWS: readonly CalView[] = ["month", "week", "day"];
+type LensView = CalView | "plan";
+const VIEWS: readonly LensView[] = ["month", "week", "day", "plan"];
 
 /**
  * The Calendar, as in the design: a month (or a week, or a day) of what is due and what you set
  * a reminder for, the next deadlines on the right, and the projects you choose to see. Dragging an
  * item onto another day (or hour) rewrites the date on the object itself.
+ *
+ * The "Planning" view shows the plan the planner derives from the same data (domain/planner.ts):
+ * the open tasks spread over the coming days by project order, deadlines and daily load.
  */
 export function CalendarLens() {
   const { t, locale } = useI18n();
@@ -43,7 +52,8 @@ export function CalendarLens() {
   const pushToast = useUi((s) => s.pushToast);
   const react = useFeedback((s) => s.react);
   const today = source?.today() ?? new Date().toISOString().slice(0, 10);
-  const [view, setView] = useState<CalView>("month");
+  const [view, setView] = useState<LensView>(params.get("view") === "plan" ? "plan" : "month");
+  const settings = usePlannerStore((s) => s.settings);
   const [anchor, setAnchor] = useState<string | null>(null);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [over, setOver] = useState<string | null>(null);
@@ -63,6 +73,13 @@ export function CalendarLens() {
     [nodes],
   );
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  // Derived, never stored: a new rank, priority or due date re-plans on the next render.
+  const plan = useMemo(
+    () => planFromGraph(nodes, edges, today, settings),
+    [nodes, edges, today, settings],
+  );
+  const order = useMemo(() => projectOrder(nodes), [nodes]);
+  const locked = useMemo(() => privateIds(nodes, edges), [nodes, edges]);
   const colorOf = (projectId: string | null) => {
     const p = projectId ? byId.get(projectId) : undefined;
     return p ? projectColor(p.color, p.id) : "var(--color-fg-subtle)";
@@ -86,11 +103,13 @@ export function CalendarLens() {
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const weekDays = weekOf(at);
   const label =
-    view === "month"
-      ? cap(fmt(at, { month: "long", year: "numeric" }))
-      : view === "week"
-        ? `${fmt(weekDays[0] as string, { day: "numeric", month: "short" })} – ${fmt(weekDays[6] as string, { day: "numeric", month: "short", year: "numeric" })}`
-        : cap(fmt(at, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+    view === "plan"
+      ? t("plan.title")
+      : view === "month"
+        ? cap(fmt(at, { month: "long", year: "numeric" }))
+        : view === "week"
+          ? `${fmt(weekDays[0] as string, { day: "numeric", month: "short" })} – ${fmt(weekDays[6] as string, { day: "numeric", month: "short", year: "numeric" })}`
+          : cap(fmt(at, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
   const month = at.slice(0, 7);
 
   const move = (item: CalItem, day: string, time: string | null) => {
@@ -197,7 +216,7 @@ export function CalendarLens() {
 
   const nav = (dir: 1 | -1) => {
     playSound("click");
-    setAnchor(stepAnchor(at, view, dir));
+    if (view !== "plan") setAnchor(stepAnchor(at, view, dir));
   };
   const columns = view === "week" ? weekDays : [at];
   const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => FIRST_HOUR + i);
@@ -211,7 +230,7 @@ export function CalendarLens() {
           <h1 className="font-display text-[34px] leading-none font-extrabold tracking-[-0.03em]">
             {label}
           </h1>
-          <div className="flex items-center gap-2">
+          <div className={cn("flex items-center gap-2", view === "plan" && "hidden")}>
             <button
               type="button"
               aria-label={t("cal.prev")}
@@ -282,14 +301,16 @@ export function CalendarLens() {
                   view === v ? "bg-surface text-fg shadow-card" : "text-fg-subtle hover:text-fg",
                 )}
               >
-                {t(`cal.${v}`)}
+                {v === "plan" ? t("plan.tab") : t(`cal.${v}`)}
               </button>
             ))}
           </div>
         </div>
 
         <div className="overflow-hidden rounded-[22px] border border-border bg-surface shadow-card">
-          {view === "month" ? (
+          {view === "plan" ? (
+            <PlanView plan={plan} byId={byId} hidden={locked} />
+          ) : view === "month" ? (
             <div>
               <div className="num grid grid-cols-7 border-b border-border px-1 py-2 text-[10.5px] font-semibold tracking-[0.06em] text-fg-subtle">
                 {dows.map((d) => (
@@ -436,7 +457,12 @@ export function CalendarLens() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 px-1 text-[11.5px] text-fg-subtle">
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-4 px-1 text-[11.5px] text-fg-subtle",
+            view === "plan" && "hidden",
+          )}
+        >
           <span className="flex items-center gap-[6px]">
             <i className="h-[8px] w-[14px] rounded-[3px] bg-fg-muted" />
             {t("cal.due")}
@@ -450,85 +476,94 @@ export function CalendarLens() {
       </div>
 
       <aside className="flex min-w-[260px] flex-[0_1_290px] flex-col gap-4">
-        <section className="flex flex-col gap-2 rounded-[20px] border border-border bg-surface p-[18px] shadow-card">
-          <h2 className="font-display text-[17px] font-bold">{t("cal.upcoming")}</h2>
-          {upcoming.length === 0 && (
-            <p className="text-[12.5px] text-fg-subtle">{t("cal.nothing")}</p>
-          )}
-          {upcoming.map((i) => {
-            const n = diffDays(today, i.day);
-            return (
-              <Link
-                key={i.id}
-                href={href(i.id)}
-                onClick={() => playSound("click")}
-                className="flex items-center gap-3 rounded-[12px] px-1 py-[6px] transition-colors hover:bg-sunk"
-              >
-                <span className="num flex w-[38px] flex-none flex-col items-center rounded-[10px] bg-sunk py-[5px] leading-none">
-                  <b className="text-[15px]">{Number(i.day.slice(8))}</b>
-                  <span className="mt-[2px] text-[8.5px] tracking-[0.06em] text-fg-subtle uppercase">
-                    {fmt(i.day, { month: "short" })}
-                  </span>
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
-                  <span className="truncate text-[13px] font-semibold">{i.title}</span>
-                  <span className="flex items-center gap-[5px] truncate text-[11px] text-fg-subtle">
-                    <i
-                      className="size-[6px] flex-none rounded-full"
-                      style={{ background: colorOf(i.projectId) }}
-                    />
-                    {i.kind === "due"
-                      ? t("cal.due")
-                      : `${t("cal.reminder")}${i.time ? ` ${i.time}` : ""}`}
-                    {" · "}
-                    {(i.projectId && byId.get(i.projectId)?.title) || t("cal.noProject")}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "num flex-none text-[10.5px]",
-                    n <= 3 ? "text-accent-ink" : "text-fg-subtle",
-                  )}
-                >
-                  {rel(i.day)}
-                </span>
-              </Link>
-            );
-          })}
-        </section>
+        {view === "plan" ? (
+          <PlanSidebar
+            order={order}
+            context={{ today, settings, lang: locale === "en" ? "en" : "fr" }}
+          />
+        ) : (
+          <>
+            <section className="flex flex-col gap-2 rounded-[20px] border border-border bg-surface p-[18px] shadow-card">
+              <h2 className="font-display text-[17px] font-bold">{t("cal.upcoming")}</h2>
+              {upcoming.length === 0 && (
+                <p className="text-[12.5px] text-fg-subtle">{t("cal.nothing")}</p>
+              )}
+              {upcoming.map((i) => {
+                const n = diffDays(today, i.day);
+                return (
+                  <Link
+                    key={i.id}
+                    href={href(i.id)}
+                    onClick={() => playSound("click")}
+                    className="flex items-center gap-3 rounded-[12px] px-1 py-[6px] transition-colors hover:bg-sunk"
+                  >
+                    <span className="num flex w-[38px] flex-none flex-col items-center rounded-[10px] bg-sunk py-[5px] leading-none">
+                      <b className="text-[15px]">{Number(i.day.slice(8))}</b>
+                      <span className="mt-[2px] text-[8.5px] tracking-[0.06em] text-fg-subtle uppercase">
+                        {fmt(i.day, { month: "short" })}
+                      </span>
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+                      <span className="truncate text-[13px] font-semibold">{i.title}</span>
+                      <span className="flex items-center gap-[5px] truncate text-[11px] text-fg-subtle">
+                        <i
+                          className="size-[6px] flex-none rounded-full"
+                          style={{ background: colorOf(i.projectId) }}
+                        />
+                        {i.kind === "due"
+                          ? t("cal.due")
+                          : `${t("cal.reminder")}${i.time ? ` ${i.time}` : ""}`}
+                        {" · "}
+                        {(i.projectId && byId.get(i.projectId)?.title) || t("cal.noProject")}
+                      </span>
+                    </span>
+                    <span
+                      className={cn(
+                        "num flex-none text-[10.5px]",
+                        n <= 3 ? "text-accent-ink" : "text-fg-subtle",
+                      )}
+                    >
+                      {rel(i.day)}
+                    </span>
+                  </Link>
+                );
+              })}
+            </section>
 
-        <section className="flex flex-col gap-1 rounded-[20px] border border-border bg-surface p-[18px] shadow-card">
-          <h2 className="mb-1 font-display text-[17px] font-bold">{t("cal.shown")}</h2>
-          {projects.map((p) => {
-            const on = !hidden.has(p.id);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  playSound("click");
-                  setHidden((h) => {
-                    const next = new Set(h);
-                    if (on) next.add(p.id);
-                    else next.delete(p.id);
-                    return next;
-                  });
-                }}
-                className={cn(
-                  "flex items-center gap-[10px] rounded-[8px] px-1 py-[7px] text-left text-[13px] transition-opacity",
-                  on ? "opacity-100" : "opacity-40",
-                )}
-              >
-                <i
-                  className="size-3 flex-none rounded-[4px]"
-                  style={{ background: projectColor(p.color, p.id) }}
-                />
-                {p.title}
-              </button>
-            );
-          })}
-        </section>
+            <section className="flex flex-col gap-1 rounded-[20px] border border-border bg-surface p-[18px] shadow-card">
+              <h2 className="mb-1 font-display text-[17px] font-bold">{t("cal.shown")}</h2>
+              {projects.map((p) => {
+                const on = !hidden.has(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      playSound("click");
+                      setHidden((h) => {
+                        const next = new Set(h);
+                        if (on) next.add(p.id);
+                        else next.delete(p.id);
+                        return next;
+                      });
+                    }}
+                    className={cn(
+                      "flex items-center gap-[10px] rounded-[8px] px-1 py-[7px] text-left text-[13px] transition-opacity",
+                      on ? "opacity-100" : "opacity-40",
+                    )}
+                  >
+                    <i
+                      className="size-3 flex-none rounded-[4px]"
+                      style={{ background: projectColor(p.color, p.id) }}
+                    />
+                    {p.title}
+                  </button>
+                );
+              })}
+            </section>
+          </>
+        )}
       </aside>
     </div>
   );
