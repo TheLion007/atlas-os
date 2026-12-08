@@ -1,0 +1,69 @@
+{
+  "description": "atlas-phone-envelope/1 test vector. key, nonce: base64url. The phone app must open `envelope` with `key` and `device` and get `bundle` back, and compute `envelope.rev` from `bundle`.",
+  "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "nonce": "oKGio6Slpqeoqaqr",
+  "device": "phone-test-1",
+  "bundle": {
+    "format": "atlas-phone-bundle/1",
+    "generatedAt": "2026-12-07T08:00:00.000Z",
+    "today": "2026-12-07",
+    "from": "2026-12-07",
+    "to": "2026-12-08",
+    "settings": {
+      "dailyMinutes": 240,
+      "dayStart": "09:00",
+      "workDays": [0, 1, 2, 3, 4]
+    },
+    "projects": [
+      {
+        "id": "p-1",
+        "title": "Maison é ✓",
+        "color": "#5b6cf0"
+      }
+    ],
+    "days": [
+      {
+        "day": "2026-12-07",
+        "capacity": 240,
+        "minutes": 90,
+        "blocks": [
+          {
+            "taskId": "t-1",
+            "title": "Peindre la cuisine",
+            "projectId": "p-1",
+            "start": "09:00",
+            "minutes": 90,
+            "part": 1,
+            "due": "2026-12-08",
+            "reason": "deadline",
+            "late": false
+          }
+        ]
+      },
+      {
+        "day": "2026-12-08",
+        "capacity": 240,
+        "minutes": 0,
+        "blocks": []
+      }
+    ],
+    "items": [
+      {
+        "id": "t-1",
+        "kind": "due",
+        "title": "Peindre la cuisine",
+        "day": "2026-12-08",
+        "time": null,
+        "projectId": "p-1"
+      }
+    ]
+  },
+  "envelope": {
+    "format": "atlas-phone-envelope/1",
+    "alg": "chacha20-poly1305",
+    "device": "phone-test-1",
+    "rev": "XYTD-SXMh7r01_AvqQWmrQ",
+    "nonce": "oKGio6Slpqeoqaqr",
+    "ciphertext": "hZsxD_uB_mvDw9lnwXcyAeFA4fRU8NK6ojyvpTqTET5tSL6G2NvGRUzygM9BsmK2raLz5LkMCfKbeevL1lnpD7zmz-b2uzvvcXb6WUAwqktKph-VnuIXK1ZUI4GQIQ8Iaev5Szl3rBW5ZMkRfTLipxeL9zZQQxfNBKQApBFXsbZz-QkXDYRS8M7-PukqkHJ0KIDephBt1SKf9hhuYlFzP1vHsdnSL4SFrJnIltyZ--2WYqGck58T-ne8feYyICpxDSAyRgJput0nUau3ocJ6pQj1jYBf76lCw8VelbYyNQMudZ8KnkQd2wl9eN-lr0gjHGtoJQijmeAAksiRkeW3KFM_-AJddEGkCmJ1J-6-d9Ls4i7hb0Q74P1-oHvdLImlWd61ktnM_4Ry8Qt3PWcwDsi01OF9I8I2BrocPCbu61baNJY2q-nAKLDm5KzcLBl9rNW88e3TGGvKcqUTc5jPKznHQtNBlCoaSOUGSwAaiqAarLoHk56nyvxGGQCT01u8i7n9wgXUSpdB4SW0RWcaTMQHW-1zhpUV9jim3EEdibDPCatOd10k8MEIUN8pzUkxvIXmV7_cnPnqfNEr0cYQD2adoqLgMUG8F63m1xxm-aaSPW8HbtD7keIS3m75H---I2v_oPIDxvF-meiNoU1tvoQE8cLBUTJg2H6YzXFQDFmhhdBGPbi07DmoyOSo7aqTMc0fj9DFz01gjXkMFRxT99Rb5cozuAJBFP-jF6TTfFJ6_AXb3CaFaJGODEBzN5ydzk_Y_hB6JigX_VpaTWwu8lHYdhV8cthCDFugUCzYzx2UtrDsf9dm1lDCNROAEse09cC_FigBGo3-jRaJ1sAL_k3rPVqJp1DDNFVmUiGFwtjcmEqo5CpQMaNMaZMMcQk0Vx5X7qVyYPl27oyG7RU1qA"
+  }
+}
