@@ -29,6 +29,15 @@ The code is shown only on demand, works **for one phone only** (the first that p
 **expires after 5 minutes**. Showing a new code cancels the previous one; so does "Cancel". The page
 warns that the code holds a secret and must not be shared, not even as a screenshot.
 
+### Compatibility with the phone app
+
+[`phone-bundle/pairing-links-v1.json`](./phone-bundle/pairing-links-v1.json) lists links exactly
+as Atlas OS writes them (accents, several addresses…), the offer a reader must get from each, and
+links a reader must refuse. Atlas OS checks that it writes and reads exactly these
+(`src/domain/phone-pairing-compat.test.ts`) and that the QR image it draws decodes back to each
+link (`src/components/phone/qr-decode.test.tsx`, with the `jsqr` decoder). The phone app keeps a
+copy of the file and checks that its own reader gets the same offers.
+
 ## Proving the scan
 
 The phone answers with a random nonce and a proof that it holds the key (same key derivation as

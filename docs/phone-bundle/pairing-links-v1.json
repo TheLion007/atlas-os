@@ -1,0 +1,83 @@
+{
+  "description": "atlas-os://pair links written by Atlas OS. A reader must return exactly `offer` for each accepted link and refuse each refused one. Shared with the phone app (atlas-os-mobile).",
+  "accepted": [
+    {
+      "why": "a typical code",
+      "link": "atlas-os://pair?v=1&pc=21241f40-08f0-4669-bec7-9a6b1b6b03fe&name=PC-de-tim&hosts=192.168.0.138&port=47613&device=9RvzYvu3BfYy26AsPbdZfkpj&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&exp=1796766242",
+      "offer": {
+        "pcId": "21241f40-08f0-4669-bec7-9a6b1b6b03fe",
+        "pcName": "PC-de-tim",
+        "hosts": ["192.168.0.138"],
+        "port": 47613,
+        "device": "9RvzYvu3BfYy26AsPbdZfkpj",
+        "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+        "exp": 1796766242
+      }
+    },
+    {
+      "why": "a PC name with accents, spaces, &, +, = and an emoji",
+      "link": "atlas-os://pair?v=1&pc=21241f40-08f0-4669-bec7-9a6b1b6b03fe&name=Bureau+de+Tim%C3%A9o+%26+co+%2B+2%3D3+%E2%9C%93&hosts=192.168.0.138&port=47613&device=9RvzYvu3BfYy26AsPbdZfkpj&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&exp=1796766242",
+      "offer": {
+        "pcId": "21241f40-08f0-4669-bec7-9a6b1b6b03fe",
+        "pcName": "Bureau de Timéo & co + 2=3 ✓",
+        "hosts": ["192.168.0.138"],
+        "port": 47613,
+        "device": "9RvzYvu3BfYy26AsPbdZfkpj",
+        "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+        "exp": 1796766242
+      }
+    },
+    {
+      "why": "several addresses, in the PC's order",
+      "link": "atlas-os://pair?v=1&pc=21241f40-08f0-4669-bec7-9a6b1b6b03fe&name=PC-de-tim&hosts=192.168.1.20%2C10.0.0.5%2C172.16.4.2&port=47613&device=9RvzYvu3BfYy26AsPbdZfkpj&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&exp=1796766242",
+      "offer": {
+        "pcId": "21241f40-08f0-4669-bec7-9a6b1b6b03fe",
+        "pcName": "PC-de-tim",
+        "hosts": ["192.168.1.20", "10.0.0.5", "172.16.4.2"],
+        "port": 47613,
+        "device": "9RvzYvu3BfYy26AsPbdZfkpj",
+        "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+        "exp": 1796766242
+      }
+    },
+    {
+      "why": "the longest device id and a key full of - and _",
+      "link": "atlas-os://pair?v=1&pc=21241f40-08f0-4669-bec7-9a6b1b6b03fe&name=PC-de-tim&hosts=192.168.0.138&port=47613&device=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_&key=_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_&exp=1796766242",
+      "offer": {
+        "pcId": "21241f40-08f0-4669-bec7-9a6b1b6b03fe",
+        "pcName": "PC-de-tim",
+        "hosts": ["192.168.0.138"],
+        "port": 47613,
+        "device": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_",
+        "key": "_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_",
+        "exp": 1796766242
+      }
+    }
+  ],
+  "refused": [
+    {
+      "why": "another scheme",
+      "link": "https://atlas-os.example/pair?v=1"
+    },
+    {
+      "why": "another version",
+      "link": "atlas-os://pair?v=2&pc=21241f40-08f0-4669-bec7-9a6b1b6b03fe&name=PC-de-tim&hosts=192.168.0.138&port=47613&device=9RvzYvu3BfYy26AsPbdZfkpj&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&exp=1796766242"
+    },
+    {
+      "why": "a short key",
+      "link": "atlas-os://pair?v=1&pc=21241f40-08f0-4669-bec7-9a6b1b6b03fe&name=PC-de-tim&hosts=192.168.0.138&port=47613&device=9RvzYvu3BfYy26AsPbdZfkpj&key=abc&exp=1796766242"
+    },
+    {
+      "why": "a short device id",
+      "link": "atlas-os://pair?v=1&pc=21241f40-08f0-4669-bec7-9a6b1b6b03fe&name=PC-de-tim&hosts=192.168.0.138&port=47613&device=x&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&exp=1796766242"
+    },
+    {
+      "why": "a PC id that is not a UUID",
+      "link": "atlas-os://pair?v=1&pc=pc-1&name=PC-de-tim&hosts=192.168.0.138&port=47613&device=9RvzYvu3BfYy26AsPbdZfkpj&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&exp=1796766242"
+    },
+    {
+      "why": "port 0",
+      "link": "atlas-os://pair?v=1&pc=21241f40-08f0-4669-bec7-9a6b1b6b03fe&name=PC-de-tim&hosts=192.168.0.138&port=0&device=9RvzYvu3BfYy26AsPbdZfkpj&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&exp=1796766242"
+    }
+  ]
+}
