@@ -1,7 +1,7 @@
-# 0003 — Synchro avec le téléphone, sans compte (PROPOSITION, pas encore validée)
+# 0003 — Synchro avec le téléphone, sans compte
 
-Statut : **proposé**. Rien n'est codé. Une fois les choix validés, ce document deviendra l'ADR
-définitive (en anglais, comme les autres) et le travail suivra les étapes de la fin.
+Statut : **décisions prises, découpage en attente de validation**. Rien n'est codé. Une fois le
+découpage validé, ce document deviendra l'ADR définitive (en anglais, comme les autres).
 
 ## Ce qu'on veut
 
@@ -11,129 +11,184 @@ définitive (en anglais, comme les autres) et le travail suivra les étapes de l
   consultable avec « dernière synchro il y a X ».
 - Dès que le PC est rallumé et joignable, **resynchro automatique**, dans un seul sens :
   **PC → téléphone**.
-- Les **notifications du jour** sont programmées **sur le téléphone** : elles sonnent PC éteint.
+- Un **rappel du matin** avec le plan du jour, programmé **sur le téléphone** : il sonne PC éteint.
 - Des **widgets** d'écran d'accueil montrent le calendrier.
 - Les projets **verrouillés** ne vont jamais sur le téléphone (même règle que l'ICS).
 
-## Ce qui est déjà prêt côté PC (partie 1)
+## Décisions (validées le 2026-12-08)
 
-`exportablePlan()` (`src/domain/plan-export.ts`) produit exactement ce que le téléphone doit
-recevoir : blocs planifiés, échéances, rappels, noms et couleurs des projets, **sans les projets
-verrouillés**, filtré côté serveur. Le téléphone recevra un « paquet » construit par cette fonction :
-aucune deuxième règle de confidentialité à maintenir.
+| #   | Sujet          | Décision                                                                                                                                      |
+| --- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Transport      | **Synchro directe sur le même Wi-Fi.** Pas de compte, pas de serveur.                                                                         |
+| 2   | Technologie    | **React Native, Android uniquement pour l'instant.** Distribution : **APK dans les releases GitHub**.                                         |
+| 3   | Dépôt          | **Dépôt séparé** pour l'appli téléphone (`atlas-os-mobile`), pour garder celui d'Atlas OS propre.                                             |
+| 4   | Atlas OS fermé | **Reste actif dans la zone de notification** pour pouvoir synchroniser, **avec une option pour le désactiver**. Voir l'adaptation ci-dessous. |
+| 5   | Notifications  | **Un rappel le matin** avec le plan du jour, **à l'heure réglable**, programmé sur le téléphone.                                              |
 
-## Les options de transport
+### Adaptation de la décision 4 : un mode « veille » léger
 
-|                               | A. Même Wi-Fi (direct)                                      | B. Relais léger                                                               | C. Dossier synchronisé (Syncthing)                                                  |
-| ----------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Principe                      | Le téléphone interroge le PC sur le réseau local            | Le PC dépose un paquet chiffré sur un petit serveur, le téléphone le récupère | Le PC écrit un fichier chiffré dans un dossier que Syncthing copie sur le téléphone |
-| Compte / serveur              | Aucun                                                       | Un serveur à faire tourner (par qui ? coût, disponibilité, confiance)         | Aucun compte, mais Syncthing à installer et configurer sur les deux appareils       |
-| 100 % local                   | **Oui**                                                     | Non : les données (chiffrées) transitent par un tiers                         | Oui (pair à pair ; relais Syncthing chiffrés si hors réseau)                        |
-| Hors du domicile (4G)         | Non : synchro au retour sur le même Wi-Fi                   | Oui                                                                           | Oui si les deux appareils sont allumés en même temps                                |
-| Simplicité pour l'utilisateur | **Scanner un QR, c'est tout**                               | Scanner un QR                                                                 | Installer une 2ᵉ appli, partager un dossier, donner l'accès au dossier              |
-| Android                       | Bon (découverte mDNS, réseau local autorisé)                | Bon                                                                           | Appli « Syncthing-Fork » (l'appli officielle Android est arrêtée depuis fin 2024)   |
-| iOS                           | Bon, avec l'autorisation « Réseau local » demandée une fois | Bon                                                                           | Faible : seulement via Möbius Sync (payant), synchro en arrière-plan très limitée   |
-| Complexité de code            | Moyenne                                                     | Moyenne + un service à héberger et maintenir                                  | Élevée (accès aux fichiers d'une autre appli sur iOS/Android)                       |
+Garder l'application entière ouverte en arrière-plan entrerait en conflit avec ce que fait déjà
+Atlas OS :
 
-## Recommandation
+- Le dossier de données peut être partagé entre plusieurs PC par un dossier cloud (OneDrive,
+  Dropbox, Syncthing…). Tant qu'Atlas OS est ouvert, il garde un **verrou** sur ce dossier
+  (`electron/device-lock.cjs`, renouvelé toutes les 30 s) et ne le libère qu'en quittant. Une
+  appli qui ne quitte jamais garderait le verrou en permanence : l'autre PC serait toujours
+  averti « données ouvertes ailleurs » et passerait en lecture seule.
+- La base de données resterait ouverte en permanence dans ce dossier cloud, ce que le verrou cherche
+  justement à éviter.
 
-**A. Même Wi-Fi, en direct**, avec un format de paquet **indépendant du transport** et
-**chiffré de bout en bout**. C'est la seule option qui garde intact l'argument « 100 % local,
-sans compte, sans serveur », et la plus simple pour l'utilisateur (un QR, rien d'autre).
+Proposition : quand on ferme la fenêtre, Atlas OS passe en **veille légère** dans la zone de
+notification :
 
-La limite (pas de synchro hors du Wi-Fi de la maison) est acceptable pour un calendrier : le
-téléphone garde la dernière copie, affiche « dernière synchro il y a X », et ses notifications
-sonnent quand même. Comme le paquet est déjà chiffré, un **relais B auto-hébergeable** pourra être
-ajouté plus tard, en option, sans rien changer côté téléphone.
+1. il prépare une dernière copie chiffrée du planning pour chaque téléphone appairé (le « paquet »,
+   voir plus bas) ;
+2. il **arrête la base de données et libère le verrou**, exactement comme s'il quittait ;
+3. il ne garde qu'un **tout petit serveur** qui ne fait qu'une chose : remettre ce paquet aux
+   téléphones appairés.
 
-## Comment ça marche (option A)
+Effet pour toi : le téléphone se synchronise PC allumé, même fenêtre fermée. La seule limite : en
+veille, le planning n'est pas recalculé. Le paquet contient déjà les 28 prochains jours, donc le
+téléphone affiche quand même le bon jour. En revanche, une tâche non faite la veille n'est replacée
+qu'à la prochaine ouverture d'Atlas OS. L'option « Rester actif à la fermeture » (activée par défaut,
+désactivable dans les Paramètres) fait simplement quitter Atlas OS comme aujourd'hui.
+
+## Les options de transport (rappel)
+
+|                       | A. Même Wi-Fi (retenu)                    | B. Relais léger            | C. Dossier synchronisé (Syncthing)                              |
+| --------------------- | ----------------------------------------- | -------------------------- | --------------------------------------------------------------- |
+| Compte / serveur      | Aucun                                     | Un serveur à faire tourner | Aucun compte, mais Syncthing à installer sur les deux appareils |
+| 100 % local           | **Oui**                                   | Non                        | Oui                                                             |
+| Hors du domicile (4G) | Non : synchro au retour sur le même Wi-Fi | Oui                        | Oui si les deux appareils sont allumés en même temps            |
+| Simplicité            | **Scanner un QR, c'est tout**             | Scanner un QR              | Installer une 2ᵉ appli, partager un dossier                     |
+
+Comme le paquet est chiffré de bout en bout, un relais auto-hébergeable (B) pourra être ajouté plus
+tard sans rien changer à l'appli téléphone.
+
+## Comment ça marche
+
+### Le paquet (le contrat entre les deux dépôts)
+
+- Construit par `exportablePlan()` (`src/domain/plan-export.ts`) : blocs planifiés des 28 prochains
+  jours, échéances, rappels, noms et couleurs des projets, **sans les projets verrouillés**.
+- Format JSON versionné (`atlas-phone-bundle/1`), chiffré et authentifié (ChaCha20-Poly1305,
+  RFC 8439) avec la clé propre au téléphone, grâce au module `crypto` déjà présent dans Node : aucune
+  dépendance ajoutée.
+- Deux dépôts séparés ne partagent pas de code : le format est donc décrit dans **une spécification
+  écrite** ([`docs/PHONE-BUNDLE.md`](../PHONE-BUNDLE.md) dans le dépôt Atlas OS), avec des **vecteurs de test** (un paquet
+  d'exemple et sa clé) que les deux dépôts vérifient dans leurs tests. C'est ce qui garantit
+  qu'ils restent compatibles.
 
 ### Appairage (une fois)
 
-1. Atlas OS › Réglages › Téléphone › « Appairer un téléphone » affiche un QR valable 5 minutes.
-2. Le QR contient : identifiant du PC, nom du PC, adresses locales et port, et une **clé secrète
-   de 32 octets** propre à ce téléphone. Le scan du QR est le canal sûr (il faut être devant l'écran).
-3. Le téléphone se présente au PC en prouvant qu'il a la clé (HMAC) ; le PC l'ajoute à la liste
-   des appareils appairés, **révocable** à tout moment depuis Atlas OS.
+1. Atlas OS › Paramètres › Téléphone › « Appairer un téléphone » affiche un QR valable 5 minutes.
+2. Le QR contient : identifiant et nom du PC, adresses locales et port, et une **clé secrète de
+   32 octets** propre à ce téléphone. Scanner le QR, c'est la preuve d'être devant l'écran.
+3. Le téléphone se présente au PC en prouvant qu'il a la clé ; le PC l'ajoute à la liste des
+   téléphones appairés, **révocable** depuis Atlas OS.
 
 ### Synchro (PC → téléphone, automatique)
 
-- Un petit serveur dédié tourne dans l'application de bureau (processus Electron), **séparé** du
-  serveur de l'appli qui reste lié à 127.0.0.1. Il n'expose qu'**une** ressource en lecture seule :
-  `GET /phone/v1/bundle`, et seulement quand au moins un téléphone est appairé.
-- Le paquet (quelques Ko) est construit par `exportablePlan()` sur les 14 à 28 prochains jours,
-  puis **chiffré et authentifié** (XChaCha20-Poly1305) avec la clé du téléphone. Même sur un Wi-Fi
-  partagé, personne d'autre ne peut le lire ni le falsifier ; le HTTPS n'est alors pas nécessaire.
-- Le PC s'annonce sur le réseau (mDNS `_atlas-os._tcp`) : si son adresse IP change, le téléphone
-  le retrouve sans nouvel appairage.
-- Le téléphone interroge le PC à l'ouverture de l'appli, au retour sur le Wi-Fi, et
-  périodiquement en arrière-plan. Réponse « rien de nouveau » (304) si le plan n'a pas changé.
-- Le PC ne peut pas « pousser » vers le téléphone sans passer par Google (FCM) ou Apple (APNs),
-  donc par un compte et un serveur : on reste en **tirage par le téléphone**.
+- Un petit serveur dédié tourne dans le processus Electron, **séparé** du serveur de l'appli qui
+  reste lié à 127.0.0.1 (toute la sécurité actuelle repose là-dessus : `src/server/local-owner.ts`).
+  Il n'expose que `POST /phone/v1/pair` et `GET /phone/v1/bundle`, et seulement s'il y a un
+  téléphone appairé ou un appairage en cours.
+- Le PC s'annonce sur le réseau local (mDNS `_atlas-os._tcp`) : si son adresse IP change, le
+  téléphone le retrouve sans nouvel appairage.
+- Le téléphone demande le paquet à l'ouverture de l'appli, au retour sur le Wi-Fi, et en
+  arrière-plan toutes les 15 min environ (WorkManager). Réponse « rien de nouveau » si le plan n'a
+  pas changé.
 
 ### Sur le téléphone
 
-- La dernière copie est gardée en local (SQLite) : consultable PC éteint, avec
-  « dernière synchro il y a X » (et un avertissement si elle date de plus de 24 h).
-- À chaque synchro, l'appli **programme localement** les notifications des prochains jours
-  (début de chaque bloc, échéances, rappels) : elles sonnent même PC éteint, même sans réseau.
-- Les **widgets** lisent la même copie locale : « maintenant / ensuite » et la journée.
+- La dernière copie est gardée en local : consultable PC éteint, avec « dernière synchro il y a X »
+  (et un avertissement si elle date de plus de 24 h).
+- **Rappel du matin** : à chaque synchro, l'appli programme localement le rappel des 7 prochains
+  jours, à l'heure choisie, avec le plan de chacun de ces jours. Il sonne PC éteint et sans réseau.
+- **Widgets** : ils lisent la même copie locale (la journée, « maintenant / ensuite »).
 
-## Limites Android et iOS (à connaître avant de coder)
+## Limites Android à connaître
 
-**Android**
+- Arrière-plan : au mieux toutes les **15 min**, souvent plus en mode Doze ; certains fabricants
+  (Xiaomi, Huawei, Samsung…) tuent les applis en arrière-plan. Dans ce cas, la synchro se fait
+  surtout à l'ouverture de l'appli. Le rappel du matin, lui, est déjà programmé et sonne quand même.
+- Rappel à l'heure exacte : `USE_EXACT_ALARM` est accordé d'office à un APK installé hors Play Store
+  (la restriction Play Store ne s'applique pas). Autorisation des notifications à demander une
+  fois (Android 13+).
+- Android bloque le HTTP non chiffré par défaut : il faut l'autoriser pour les adresses du réseau
+  local seulement. Le contenu est de toute façon chiffré de bout en bout.
+- Un Wi-Fi avec « isolation des clients » (Wi-Fi invité, réseau d'entreprise) empêche le téléphone
+  de voir le PC : la synchro ne marche que sur un réseau domestique classique.
+- APK hors Play Store : il faut autoriser l'installation depuis le navigateur. Les mises à jour
+  doivent être **signées avec la même clé** : cette clé est à garder précieusement (secret GitHub
+  Actions + sauvegarde), sinon il faudra désinstaller et réappairer.
+- Pare-feu Windows : il demandera une fois d'autoriser Atlas OS sur le réseau privé.
 
-- Tâches de fond (WorkManager) : au mieux toutes les **15 min**, souvent plus en mode Doze ;
-  certains fabricants (Xiaomi, Huawei, Samsung…) tuent les applis en arrière-plan : la synchro se
-  fera alors surtout à l'ouverture.
-- Notifications : autorisation à demander (Android 13+). Pour une heure exacte, `USE_EXACT_ALARM`
-  est permis aux applis d'agenda (règle Google Play) ; sinon les alarmes peuvent glisser de
-  quelques minutes.
-- Widgets : mis à jour par l'appli après chaque synchro ; rafraîchissement automatique minimal de
-  30 min.
-- Distribution sans compte côté utilisateur : APK sur GitHub et F-Droid possibles.
+## Étapes (chacune courte et testable seule)
 
-**iOS**
+Ordre proposé. Chaque étape est une PR séparée, testée avant d'être présentée, et je ne commence la
+suivante qu'après ton feu vert.
 
-- Autorisation « Réseau local » demandée une fois (iOS 14+), à expliquer à l'utilisateur.
-- L'arrière-plan (Background App Refresh) **n'est pas garanti** : iOS décide quand, peut attendre
-  des heures, et le coupe en mode économie d'énergie. Sur iPhone, la resynchro « automatique »
-  sera surtout **à l'ouverture de l'appli** et quand iOS l'accorde. On ne pourra pas promettre
-  mieux sans serveur de push.
-- **64 notifications locales** en attente au maximum : on programme une fenêtre glissante
-  (2 à 3 jours), renouvelée à chaque ouverture ou synchro.
-- Widgets (WidgetKit) : budget de rafraîchissements limité par jour, pas d'accès réseau ; on
-  fournit à l'avance une « timeline » de la journée, donc le widget reste juste sans se rafraîchir.
-- Publier sur l'App Store demande un compte développeur Apple (99 €/an) **au mainteneur du
-  projet**, pas à l'utilisateur.
+### Côté PC (dépôt `atlas-os`)
 
-## Choix technique pour l'appli
+**P1 — Le paquet.** ✅ Fait. Format `atlas-phone-bundle/1` construit par `exportablePlan()`, chiffrement,
+spécification `docs/PHONE-BUNDLE.md` et vecteurs de test. Rien de visible.
+_Test : tests unitaires. Aucun projet verrouillé dans le paquet ; il se déchiffre avec la bonne clé
+et est refusé s'il est modifié ou si la clé est mauvaise._
 
-**React Native (Expo, mode « prebuild »)** en TypeScript : même langage qu'Atlas OS, ce qui permet
-de partager les types et le format du paquet, et de garder la communauté sur une seule
-technologie. Les widgets demandent du code natif dans tous les cas (Kotlin/Glance sur Android,
-Swift/WidgetKit sur iOS), ajouté par des modules Expo. Écartés : une PWA (pas de widgets,
-notifications iOS dépendantes d'un serveur de push), deux applis natives séparées (deux bases de
-code à maintenir), Flutter (un 3ᵉ langage dans le projet).
+**P2 — Appairage par QR code.** Liste des téléphones (nouvelle table), écran Paramètres ›
+Téléphone avec le QR (valable 5 min, à usage unique) et la révocation.
+_Test : tests unitaires et d'API, et à l'écran : le QR s'affiche, expire, et un téléphone révoqué
+disparaît._
 
-## Étapes proposées
+**P3 — Le serveur local du téléphone.** Petit serveur dans Electron (`/phone/v1/pair` et
+`/phone/v1/bundle`), annonce mDNS, règle de pare-feu.
+_Test : un petit script « faux téléphone », fourni dans le dépôt, s'appaire avec le contenu d'un QR
+et récupère le paquet depuis un autre appareil du Wi-Fi. Une clé révoquée ou fausse est refusée._
 
-1. **PC — le paquet** : format versionné (`phone-bundle v1`) construit par `exportablePlan()`,
-   chiffrement, tests (dont « aucun projet verrouillé dans le paquet »).
-2. **PC — appairage et serveur local** : QR code dans les Réglages, liste des téléphones et
-   révocation, serveur `/phone/v1` dans Electron, annonce mDNS, règle de pare-feu Windows (une
-   autorisation demandée une fois). Option : garder Atlas OS dans la zone de notification à la
-   fermeture, pour que le PC reste joignable.
-3. **Appli Android d'abord** : scan du QR, synchro, vue jour/semaine, « dernière synchro il y a X »,
-   notifications locales.
-4. **Widgets Android**, puis **appli iOS + WidgetKit**.
-5. Plus tard, en option : relais auto-hébergeable pour synchroniser hors du Wi-Fi.
+**P4 — La veille légère.** À la fermeture : paquet préparé, base arrêtée, verrou libéré, petit
+serveur seul dans la zone de notification ; option pour la désactiver.
+_Test : fenêtre fermée, le verrou est libéré (un 2ᵉ PC ouvre normalement) et le « faux téléphone »
+reçoit toujours le paquet ; option désactivée, Atlas OS quitte comme aujourd'hui._
 
-## Questions à trancher avant de coder
+### Côté téléphone (dépôt `atlas-os-mobile`)
 
-1. Valides-tu l'option A (même Wi-Fi) comme base, avec le relais en option pour plus tard ?
-2. React Native (Expo) te convient-il, et Android d'abord ?
-3. L'appli téléphone vit-elle dans ce dépôt (`mobile/`) ou dans un dépôt séparé ?
-4. Quand Atlas OS est fermé, doit-il rester actif dans la zone de notification pour que le
-   téléphone puisse se synchroniser ?
-5. Notifications : au début de chaque bloc, ou X minutes avant ? Faut-il aussi un résumé du matin ?
+**M1 — Squelette et APK.** Projet React Native, CI GitHub qui construit un APK signé à chaque
+release, et un faux PC (petit serveur de démonstration) pour tester sans Atlas OS.
+_Test : l'APK s'installe depuis la page de release et s'ouvre._
+
+**M2 — Appairage.** Scan du QR, la clé est gardée dans le stockage sécurisé d'Android
+(Keystore), le PC est reconnu.
+_Test : contre le faux PC, puis contre Atlas OS (P2 + P3)._
+
+**M3 — Synchro.** Récupération et déchiffrement du paquet : à l'ouverture, au retour sur le
+Wi-Fi, en arrière-plan ; retrouve le PC si son IP change (mDNS).
+_Test : on change l'ordre des projets sur le PC, le téléphone le reflète en quelques secondes à
+l'ouverture._
+
+**M4 — Affichage hors ligne.** Vue du jour et de la semaine depuis la copie locale, « dernière
+synchro il y a X », avertissement au-delà de 24 h.
+_Test : mode avion ou PC éteint, l'appli affiche toujours le planning et le bon délai._
+
+**M5 — Rappel du matin.** Heure réglable, programmé localement pour 7 jours, reprogrammé à
+chaque synchro.
+_Test : heure réglée 2 minutes plus tard, PC éteint, téléphone en mode avion : le rappel sonne
+avec le plan du jour._
+
+**M6 — Widgets.** Widget « aujourd'hui » (et « maintenant / ensuite »), mis à jour après chaque
+synchro et au changement de jour, écrits en React Native (`react-native-android-widget`), sans
+code Kotlin à maintenir.
+_Test : le widget sur l'écran d'accueil montre le plan et se met à jour après une synchro._
+
+Ordre : P1 → P2 → P3 → M1 → M2 → M3 → M4 → M5 → P4 → M6. P4 vient tard : la synchro est
+d'abord vérifiée Atlas OS ouvert, puis étendue à la veille.
+
+## Points d'attention (règles du dépôt)
+
+- `CLAUDE.md` fait de l'artefact Claude Design la référence visuelle et interdit d'ajouter un
+  élément absent de l'artefact de sa propre initiative. L'écran **Paramètres › Téléphone** et
+  l'icône de la **zone de notification** n'y sont pas : ils sont ajoutés parce que tu les as
+  demandés, dans le style existant des Paramètres, sans toucher aux 10 entrées de la barre
+  latérale.
+- Nouvelles dépendances prévues côté PC : génération de QR code (`qrcode`), mDNS
+  (`bonjour-service`). Le chiffrement n'en demande aucune (module `crypto` de Node). Chacune sera justifiée dans sa PR.

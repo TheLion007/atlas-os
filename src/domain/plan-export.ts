@@ -15,6 +15,8 @@ export interface ExportablePlan {
   blocks: PlanBlock[];
   items: CalItem[];
   projectTitles: Map<string, string>;
+  /** Every day of the plan with its capacity (0 on a day off); `minutes` counts all planned work. */
+  days: { day: string; capacity: number; minutes: number }[];
   /** How many objects were held back by a padlock (shown to the owner, never exported). */
   withheld: number;
 }
@@ -44,5 +46,6 @@ export function exportablePlan(
       .filter((n) => (n.type === "project" || n.type === "sub_project") && !hide.has(n.id))
       .map((n) => [n.id, n.title]),
   );
-  return { blocks, items, projectTitles, withheld: hide.size };
+  const days = plan.days.map((d) => ({ day: d.day, capacity: d.capacity, minutes: d.minutes }));
+  return { blocks, items, projectTitles, days, withheld: hide.size };
 }
