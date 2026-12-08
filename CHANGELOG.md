@@ -3,25 +3,100 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
-## Unreleased — Smart planning / Planification intelligente
+## 1.3.0 — 2026-12-09 — Smart planning, calendar export, padlock / Planification intelligente, export agenda, cadenas
 
 ### English
 
-- **Calendar › Planning: your open tasks spread over the coming days**, in the order you rank your projects (main, secondary…), without missing a deadline that can still be met and without loading a day beyond what you set (4 h by default, Monday to Friday).
-- The plan is recalculated the moment you change a project's rank, a priority or a due date.
-- **The assistant answers "What should I do today?"** from the plan, with or without Ollama; Ollama (still local, still the default) now also sees the plan.
-- **Export to .ics**, readable by any calendar app.
-- **Padlock on projects**: a locked project, its sub-projects and its links are never exported or synced.
-- **Optional Google Calendar and Microsoft Outlook sync, off by default**, behind a clear warning that data then leaves the computer. See docs/PLANNING.md.
+#### Before you update: make a backup
+
+This version **changes the database** (a new migration, applied automatically the first time 1.3
+opens your data). Before updating, open **Settings › My data › Export my data** and keep the `.atlasbackup` file.
+
+- A backup made by 1.3 cannot be opened by 1.2.x (Atlas OS refuses backups from a newer version).
+- If several PCs share the same data folder, update all of them to 1.3.
+
+#### Smart planning
+
+- **Calendar › Planning** spreads your open tasks over the coming days.
+  - It follows the order you give your projects (main project, secondary, no. 3…, with ↑ / ↓).
+  - It does not miss a deadline that can still be met: what is overdue or due that day comes first, then what cannot wait, then your project order.
+  - It does not load a day beyond what you set (4 h a day, Monday to Friday by default; adjustable).
+  - A task longer than what is left of a day continues the next day. What does not fit in the next 4 weeks is listed apart.
+- The plan is never stored: it is recalculated as soon as you change a project's order, a priority or a due date.
+- **The assistant answers "What should I do today?"** from the plan. This works without Ollama.
+- Ollama stays local and remains the default. When it is installed, it now also sees the plan when you ask it a question.
+
+#### Export to .ics
+
+**Calendar › Planning › Download the calendar (.ics)** creates a standard calendar file that Google Calendar, Outlook, Apple Calendar and Thunderbird can open. It is made on your computer.
+
+#### The padlock
+
+Lock a project in **Calendar › Planning**. A locked project, its sub-projects, everything inside them and their links to other projects **never appear in an export or a sync**. They stay planned on your PC; in an export they only leave an unexplained gap. This rule is applied on Atlas OS's local server, from your data, whatever is asked.
+
+#### Google Calendar and Microsoft calendar (optional, off by default)
+
+- **Atlas OS stays 100 % local by default.** Nothing is sent anywhere unless you turn this on yourself.
+- Turning it on shows a clear warning: your plan (without locked projects) is then sent to Google or Microsoft and stored there, in a separate "Atlas OS" calendar. It is one way only: your other calendars are not read.
+- Atlas OS has no server and no shared account, so **you must create your own OAuth client ID** (about ten minutes). The steps are in [docs/PLANNING.md](https://github.com/TheLion007/atlas-os/blob/main/docs/PLANNING.md).
+- **Honest note:** the Google and Microsoft connections were tested only against simulated servers, not against real Google or Microsoft accounts. Please report any problem.
+
+#### Phone sync — preview
+
+- **Only the PC side is here:**
+  - **Settings › Phone** pairs a phone with a QR code (valid 5 minutes, one phone only), lists paired phones, removes one, and shows this PC's address.
+  - A small local server answers only paired phones on your Wi-Fi. It listens only while a phone is paired or a QR code is shown.
+  - Windows may ask once to allow Atlas OS on private networks.
+  - The plan sent to a phone is encrypted, and never contains locked projects.
+- **The Android app is not available yet.** It will come in a future version; until then there is nothing to pair with. No account will be needed.
+
+**Full changelog:** [v1.2.1...v1.3.0](https://github.com/TheLion007/atlas-os/compare/v1.2.1...v1.3.0)
 
 ### Français
 
-- **Calendrier › Planning : tes tâches ouvertes réparties sur les jours à venir**, dans l'ordre où tu classes tes projets (principal, secondaire…), sans rater une échéance encore tenable et sans charger une journée au-delà de ce que tu as choisi (4 h par défaut, du lundi au vendredi).
-- Le planning se recalcule dès que tu changes l'ordre d'un projet, une priorité ou une échéance.
-- **L'assistant répond à « Qu'est-ce que je fais aujourd'hui ? »** à partir du planning, avec ou sans Ollama ; Ollama (toujours local, toujours par défaut) voit maintenant aussi le planning.
-- **Export .ics**, lisible par toutes les applis d'agenda.
-- **Cadenas sur les projets** : un projet verrouillé, ses sous-projets et ses liens ne sont jamais exportés ni synchronisés.
-- **Synchro optionnelle avec Google Agenda et l'agenda Microsoft, désactivée par défaut**, derrière un avertissement clair : des données quittent alors l'ordinateur. Voir docs/PLANNING.md.
+#### Avant de mettre à jour : fais une sauvegarde
+
+Cette version **modifie la base de données** : une nouvelle migration s'applique automatiquement la première fois que la 1.3 ouvre tes données. Avant de mettre à jour, ouvre **Paramètres › Mes données › Exporter mes données** et garde le fichier `.atlasbackup`.
+
+- Une sauvegarde faite par la 1.3 ne peut pas être ouverte par une 1.2.x : Atlas OS refuse les sauvegardes d'une version plus récente.
+- Si plusieurs PC partagent le même dossier de données, mets-les tous à jour en 1.3.
+
+#### Planification intelligente
+
+- **Calendrier › Planning** répartit tes tâches ouvertes sur les jours à venir.
+  - Il suit l'ordre que tu donnes à tes projets : projet principal, secondaire, n° 3…, avec ↑ / ↓.
+  - Il ne rate pas une échéance encore tenable : d'abord ce qui est en retard ou à rendre ce jour-là, puis ce qui ne peut pas attendre, puis l'ordre de tes projets.
+  - Il ne charge pas une journée au-delà de ce que tu as choisi : 4 h par jour, du lundi au vendredi par défaut, réglable.
+  - Une tâche plus longue que ce qui reste d'une journée continue le lendemain. Ce qui ne rentre pas dans les 4 prochaines semaines est listé à part.
+- Le planning n'est jamais stocké : il se recalcule dès que tu changes l'ordre d'un projet, une priorité ou une échéance.
+- **L'assistant répond à « Qu'est-ce que je fais aujourd'hui ? »** à partir du planning. Cela marche sans Ollama.
+- Ollama reste local et reste le mode par défaut. S'il est installé, il voit maintenant aussi le planning quand tu lui poses une question.
+
+#### Export .ics
+
+**Calendrier › Planning › Télécharger le calendrier (.ics)** crée un fichier d'agenda standard que Google Agenda, Outlook, Apple Calendrier et Thunderbird savent ouvrir. Il est fabriqué sur ton ordinateur.
+
+#### Le cadenas
+
+Verrouille un projet dans **Calendrier › Planning**. Un projet verrouillé, ses sous-projets, tout ce qu'ils contiennent et leurs liens vers d'autres projets **n'apparaissent jamais dans un export ni dans une synchro**. Ils restent planifiés sur ton PC ; dans un export, ils ne laissent qu'un créneau vide, sans explication. Cette règle est appliquée par le serveur local d'Atlas OS, à partir de tes données, quelle que soit la demande.
+
+#### Google Agenda et agenda Microsoft (optionnel, désactivé par défaut)
+
+- **Atlas OS reste 100 % local par défaut.** Rien n'est envoyé nulle part tant que tu ne l'actives pas toi-même.
+- L'activation affiche un avertissement clair : ton planning (sans les projets verrouillés) est alors envoyé à Google ou à Microsoft et y reste stocké, dans un agenda séparé « Atlas OS ». C'est à sens unique : tes autres agendas ne sont pas lus.
+- Atlas OS n'a ni serveur ni compte partagé : **chaque utilisateur doit créer son propre identifiant OAuth** (une dizaine de minutes). Les étapes sont dans [docs/PLANNING.md](https://github.com/TheLion007/atlas-os/blob/main/docs/PLANNING.md).
+- **En toute honnêteté :** les connexions Google et Microsoft n'ont été testées que contre des serveurs simulés, pas avec de vrais comptes Google ou Microsoft. Signale-nous tout problème.
+
+#### Synchro avec le téléphone — préversion
+
+- **Seule la partie PC est là :**
+  - **Paramètres › Téléphone** permet d'appairer un téléphone par QR code (valable 5 minutes, un seul téléphone), de voir et de retirer les téléphones appairés, et affiche l'adresse de ce PC.
+  - Un petit serveur local ne répond qu'aux téléphones appairés, sur ton Wi-Fi. Il n'écoute que lorsqu'un téléphone est appairé ou qu'un QR code est affiché.
+  - Windows peut demander une fois d'autoriser Atlas OS sur les réseaux privés.
+  - Le planning envoyé au téléphone est chiffré et ne contient jamais les projets verrouillés.
+- **L'appli Android n'est pas encore disponible.** Elle arrivera dans une prochaine version ; d'ici là, il n'y a rien à appairer. Aucun compte ne sera nécessaire.
+
+**Liste complète des changements :** [v1.2.1...v1.3.0](https://github.com/TheLion007/atlas-os/compare/v1.2.1...v1.3.0)
 
 ## 1.2.1 — 2026-11-28 — Import keeps your level / L'import garde ton niveau
 
