@@ -13,6 +13,7 @@ import { PAIR_SWATCH } from "@/design/palette";
 import { LOCALES, LOCALE_NAME } from "@/i18n/core";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/cn";
+import { PhoneCard } from "../phone/PhoneCard";
 import { SOUND_KINDS, usePrefs, type MascotKind, type ThemeChoice } from "@/lib/feedback/prefs";
 import { playSound } from "@/lib/feedback/sound";
 import {
@@ -45,6 +46,7 @@ const SECTIONS = [
   ["shortcuts", "st.nav.shortcuts"],
   ["backup", "st.nav.backup"],
   ["data", "st.nav.data"],
+  ["phone", "st.nav.phone"],
   ["feedback", "st.nav.feedback"],
   ["advanced", "st.nav.advanced"],
 ] as const;
@@ -673,6 +675,10 @@ export function SettingsLens() {
             <MyDataCard />
           </Card>
         )}
+
+        <Card id="phone" title={t("phone.title")} sub={t("phone.sub")}>
+          <PhoneCard />
+        </Card>
 
         <Card id="feedback" title={t("st.feedback")} sub={t("st.feedbackSub")}>
           <div className="grid gap-3 sm:grid-cols-2">

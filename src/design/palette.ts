@@ -67,3 +67,6 @@ export function enrich(hex: string, boost = 1.3): string {
       .padStart(2, "0");
   return `#${to(r1)}${to(g1)}${to(b1)}`;
 }
+
+/** A QR code is always dark on light, whatever the theme: phone cameras read that best. */
+export const QR_COLORS = { light: "#ffffff", dark: "#000000" } as const;
