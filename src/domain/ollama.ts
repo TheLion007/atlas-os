@@ -1,5 +1,7 @@
 import type { ApiEdge, ApiObject } from "./api-types";
 import { scopeSentence, type AssistantScope } from "./assistant-plan";
+import { planContextLines } from "./plan-brief";
+import type { Plan } from "./planner";
 import { descendantsOf, projectCards } from "./project-view";
 
 /**
@@ -66,7 +68,8 @@ export const isOllamaErrorCode = (v: unknown): v is OllamaErrorCode =>
 export const SYSTEM_PROMPT =
   "Tu es l'assistant d'Atlas OS, un outil de gestion de projets personnels qui tourne entièrement sur l'ordinateur de l'utilisateur. " +
   "Réponds en français, de façon courte, simple et concrète (quelques phrases ou une courte liste). " +
-  "Appuie-toi uniquement sur les données ci-dessous. Si l'information n'y est pas, dis-le sans inventer.";
+  "Appuie-toi uniquement sur les données ci-dessous. Si l'information n'y est pas, dis-le sans inventer. " +
+  "Pour savoir quoi faire aujourd'hui ou cette semaine, suis le planning calculé par Atlas OS, dans son ordre.";
 
 const MAX_TASKS = 12;
 
@@ -80,8 +83,10 @@ export function assistantContext(
   edges: readonly ApiEdge[],
   today: string,
   scope?: AssistantScope | null,
+  plan?: Plan,
 ): string {
   if (scope) return scopedContext(nodes, edges, today, scope);
+  const planned = plan ? planContextLines(plan, new Map(nodes.map((n) => [n.id, n]))) : [];
   const cards = projectCards(nodes, edges, today);
   const lines: string[] = [`Date du jour : ${today}.`, "", "Projets :"];
   if (cards.length === 0) lines.push("- (aucun projet)");
@@ -98,6 +103,7 @@ export function assistantContext(
   lines.push("", "Prochaines tâches ouvertes :");
   if (open.length === 0) lines.push("- (aucune)");
   for (const { n, due } of open) lines.push(`- ${n.title}${due ? ` (pour le ${due})` : ""}`);
+  lines.push(...planned);
   return lines.join("\n");
 }
 

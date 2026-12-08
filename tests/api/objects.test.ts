@@ -522,6 +522,8 @@ describe("changing category", () => {
       "budgetAmount",
       "budgetCurrency",
       "kind",
+      "locked",
+      "planRank",
       "priority",
       "startDate",
       "targetDate",

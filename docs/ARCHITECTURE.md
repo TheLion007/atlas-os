@@ -47,6 +47,8 @@ src/
     memory-health.ts                      Deterministic health flags (duplicate/low-confidence/stale/orphaned/possible-contradiction) — a prompt to review, never a decision Atlas makes
     retrieval.ts                          Budgeted, ranked, cited context for the future assistant — structure first, semantics last, zero AI dependency by default (ADR 0002 §7)
     finance.ts                            Finance, derived: roles, net worth, cash flow, goals, allocation, monthly flows, projections per scenario — actual never mixed with target/estimate/assumption; FX only from the owner's rates
+    planner.ts · privacy.ts               The planner (open tasks spread over the coming days by project order, deadlines and daily load; derived, never stored) · the padlock rule (what never leaves the computer)
+    plan-export.ts · ics.ts               The one door out: the plan minus locked projects · its iCalendar (RFC 5545) form. See PLANNING.md
     documents.ts · linking.ts             Document library view-model (format, preview kind, rows, content-aware search) · the one rule choosing the edge when two objects are linked
     engine/       progress · risk · blocked · schedule/slip (planned: critical-path · capital · yield · simulate)
   server/       db/ (Db interface, postgres driver, asOwner) · objects/ (service, edges, mapping, tags, search) · auth · context · http · errors
@@ -111,6 +113,8 @@ POST  /api/assistant/query                grounded answer with object citations 
 GET   /api/export   POST /api/import      portable JSON (see DATABASE.md)
 GET   /api/settings                       base currency (null until chosen), scenario, manual FX rates
 GET   /api/activity?limit=                what changed recently (survives object purge)
+GET   /api/calendar/ics                   the plan as an .ics file (locked projects never included)
+GET/POST/DELETE /api/calendar-sync/…      optional, off-by-default Google/Microsoft calendar (PLANNING.md)
 GET   /api/health                         liveness
 ```
 
