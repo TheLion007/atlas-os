@@ -134,6 +134,8 @@ Constraints (enforced in the database, not only the app):
 
 `calendar_connections` — the optional, off-by-default links to an external calendar (one row per provider: the owner's own OAuth client id/secret, refresh token, the dedicated calendar's id, a pending sign-in's PKCE verifier and one-time state, consent and last-sync times). Owner-only RLS. See [PLANNING.md](./PLANNING.md).
 
+`phone_hub`, `phone_devices` — phone pairing (this installation's random id; one row per phone, `pending` while its QR code is shown, `paired` after the phone's proof, with its 32-byte key). Owner-only RLS. See [PHONE-PAIRING.md](./PHONE-PAIRING.md).
+
 ### Indexes
 
 `objects (type, status) where deleted_at is null` · GIN `tags` · GIN `search` · trigram `title` · `edges (from_id, kind)` · `edges (to_id, kind)` · partial unique indexes above · `location_details (lat, lng)` · `activity_log (at desc)`.

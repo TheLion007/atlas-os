@@ -136,7 +136,7 @@ spécification `docs/PHONE-BUNDLE.md` et vecteurs de test. Rien de visible.
 _Test : tests unitaires. Aucun projet verrouillé dans le paquet ; il se déchiffre avec la bonne clé
 et est refusé s'il est modifié ou si la clé est mauvaise._
 
-**P2 — Appairage par QR code.** Liste des téléphones (nouvelle table), écran Paramètres ›
+**P2 — Appairage par QR code.** ✅ Fait ([`docs/PHONE-PAIRING.md`](../PHONE-PAIRING.md)). Liste des téléphones (nouvelle table), écran Paramètres ›
 Téléphone avec le QR (valable 5 min, à usage unique) et la révocation.
 _Test : tests unitaires et d'API, et à l'écran : le QR s'affiche, expire, et un téléphone révoqué
 disparaît._

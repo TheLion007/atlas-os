@@ -56,7 +56,7 @@ const unb64 = (s: string) => Buffer.from(s, "base64url");
 /** A fresh key for a newly paired phone. */
 export const newDeviceKey = (): Buffer => randomBytes(KEY_BYTES);
 
-function subKey(key: Buffer, use: "enc" | "rev"): Buffer {
+function subKey(key: Buffer, use: "enc" | "rev" | "auth"): Buffer {
   if (key.length !== KEY_BYTES) throw new EnvelopeError("invalid", "A phone key is 32 bytes.");
   return Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), `atlas-phone/1 ${use}`, KEY_BYTES));
 }
@@ -70,6 +70,22 @@ export function revisionOf(key: Buffer, bundle: PhoneBundle): string {
       .subarray(0, 16),
   );
 }
+
+/**
+ * The proof a phone gives that it scanned the QR code (docs/PHONE-PAIRING.md):
+ *   authKey = HKDF-SHA256(key, salt = "", info = "atlas-phone/1 auth")
+ *   proof   = base64url(HMAC-SHA256(authKey, "atlas-pair/1|" + device + "|" + nonce))
+ */
+export function pairingProof(key: Buffer, device: string, nonce: string): string {
+  return b64(
+    createHmac("sha256", subKey(key, "auth"))
+      .update(`atlas-pair/1|${device}|${nonce}`, "utf8")
+      .digest(),
+  );
+}
+
+/** Compares two proofs in constant time. */
+export const sameProof = (a: string, b: string): boolean => timingSafeEqualText(a, b);
 
 const aadOf = (device: string, rev: string) =>
   Buffer.from(`${ENVELOPE_FORMAT}|${device}|${rev}`, "utf8");
