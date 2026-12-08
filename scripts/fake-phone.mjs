@@ -6,6 +6,7 @@
 //   node scripts/fake-phone.mjs pair "<atlas-os://pair?… link from the QR code>" [name]
 //   node scripts/fake-phone.mjs sync      fetch, open and summarise the plan (again: "nothing new")
 //   node scripts/fake-phone.mjs find      look for the PC on the local /24 network by its id
+//   node scripts/fake-phone.mjs use 192.168.1.20[:47613]   an address typed by hand (Settings › Phone)
 //
 // Run it from another device on the same Wi-Fi (a laptop) to test the real network path. To get
 // the link, copy it from the QR code with any QR reader, or read `offer.uri` from GET /api/phone.
@@ -106,19 +107,39 @@ function open(env, s) {
   return bundle;
 }
 
-async function sync() {
-  const s = load();
+/** The signature headers: "get" for the bundle, "hello" for "are you my PC?". */
+function signed(s, what) {
   const time = String(Date.now());
   const nonce = b64(crypto.randomBytes(16));
   const sig = b64(
-    hmac(authKey(Buffer.from(s.key, "base64url")), `atlas-get/1|${s.device}|${time}|${nonce}`),
+    hmac(authKey(Buffer.from(s.key, "base64url")), `atlas-${what}/1|${s.device}|${time}|${nonce}`),
   );
-  const headers = {
+  return {
     "x-atlas-device": s.device,
     "x-atlas-time": time,
     "x-atlas-nonce": nonce,
     "x-atlas-sig": sig,
   };
+}
+
+/** Is our PC at host:port? Only a paired phone gets an answer. */
+async function isMyPc(s, host, port, timeoutMs = 800) {
+  try {
+    const r = await fetch(`http://${host}:${port}/phone/v1/hello`, {
+      headers: signed(s, "hello"),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (r.status !== 200) return false;
+    const j = await r.json();
+    return j.pc?.id === s.pc;
+  } catch {
+    return false;
+  }
+}
+
+async function sync() {
+  const s = load();
+  const headers = signed(s, "get");
   if (s.rev) headers["x-atlas-rev"] = s.rev;
   const { host, res } = await request(s.hosts, s.port, "/phone/v1/bundle", { headers });
   if (res.status === 304) return console.log(`Up to date (rev ${s.rev}) from ${host}.`);
@@ -148,15 +169,7 @@ async function find() {
     const tries = Array.from({ length: 254 }, (_, k) => `${base}.${k + 1}`);
     const found = await Promise.all(
       tries.map(async (h) => {
-        try {
-          const r = await fetch(`http://${h}:${s.port}/phone/v1/hello`, {
-            signal: AbortSignal.timeout(800),
-          });
-          const j = await r.json();
-          return j.pc?.id === s.pc ? h : null;
-        } catch {
-          return null;
-        }
+        return (await isMyPc(s, h, s.port)) ? h : null;
       }),
     );
     const hit = found.find(Boolean);
@@ -169,10 +182,26 @@ async function find() {
   console.log("PC not found on the local network.");
 }
 
+/** The address typed by hand (from Settings › Phone), checked with a signed hello first. */
+async function use(address) {
+  const s = load();
+  const m = /^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?$/.exec(address || "");
+  if (!m) throw new Error("Give an address like 192.168.1.20 or 192.168.1.20:47613.");
+  const port = m[2] ? Number(m[2]) : s.port;
+  if (!(await isMyPc(s, m[1], port, 3000)))
+    throw new Error(`No answer from this phone's PC at ${m[1]}:${port}.`);
+  s.hosts = [m[1], ...s.hosts.filter((h) => h !== m[1])];
+  s.port = port;
+  save(s);
+  console.log(`"${s.pcName}" found at ${m[1]}:${port}; it is used first from now on.`);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
-const run = { pair: () => pair(args[0], args[1]), sync, find }[cmd];
+const run = { pair: () => pair(args[0], args[1]), sync, find, use: () => use(args[0]) }[cmd];
 if (!run) {
-  console.log('Usage: node scripts/fake-phone.mjs pair "<atlas-os://pair?…>" [name] | sync | find');
+  console.log(
+    'Usage: node scripts/fake-phone.mjs pair "<atlas-os://pair?…>" [name] | sync | find | use <ip[:port]>',
+  );
   process.exit(1);
 }
 run().catch((e) => {

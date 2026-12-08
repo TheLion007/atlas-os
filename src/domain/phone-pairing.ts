@@ -13,6 +13,8 @@ export const PAIRING_VERSION = 1;
 export const PAIRING_TTL_MS = 5 * 60 * 1000;
 /** The port the phone server of step P3 listens on (on the local network only). */
 export const PHONE_PORT = 47613;
+/** What the phone server answers to a signed hello. */
+export const PHONE_FORMAT_SERVER = "atlas-phone-server/1";
 
 export interface PairingOffer {
   pcId: string;

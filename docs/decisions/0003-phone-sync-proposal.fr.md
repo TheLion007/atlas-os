@@ -142,7 +142,7 @@ Téléphone avec le QR (valable 5 min, à usage unique) et la révocation.
 _Test : tests unitaires et d'API, et à l'écran : le QR s'affiche, expire, et un téléphone révoqué
 disparaît._
 
-**P3 — Le serveur local du téléphone.** ✅ Fait. Adaptation : pas de mDNS (il faudrait embarquer une dépendance native hors de l'appli) ; le téléphone retrouve le PC en interrogeant `GET /phone/v1/hello` sur son sous-réseau, avec l'identifiant du PC reçu dans le QR. Petit serveur dans Electron (`/phone/v1/pair` et
+**P3 — Le serveur local du téléphone.** ✅ Fait. Adaptation : pas de mDNS (il faudrait embarquer une dépendance native hors de l'appli) ; le téléphone retrouve le PC par un `hello` signé, sur son sous-réseau ou à une adresse saisie à la main (affichée dans Paramètres › Téléphone). Le serveur ne répond qu'aux téléphones appairés (et, pendant les 5 minutes d'un QR affiché, à l'appairage) ; tout le reste reçoit le même « introuvable ». Petit serveur dans Electron (`/phone/v1/pair` et
 `/phone/v1/bundle`), annonce mDNS, règle de pare-feu.
 _Test : un petit script « faux téléphone », fourni dans le dépôt, s'appaire avec le contenu d'un QR
 et récupère le paquet depuis un autre appareil du Wi-Fi. Une clé révoquée ou fausse est refusée._

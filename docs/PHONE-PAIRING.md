@@ -71,37 +71,50 @@ on screen** (it checks every 5 seconds). It serves private-network and loopback 
 bodies at 4 KB and limits each address to 120 requests a minute. Windows asks once to allow Atlas
 OS on private networks the first time it listens.
 
+**It answers only paired phones.** The one exception is pairing itself, and only during the
+5 minutes a QR code is on screen. Everything else (an unknown path, an unpaired or removed phone,
+a wrong signature, a pairing attempt with no code on screen) gets the very same answer,
+`404 {"error":{"code":"not_found"}}`, so nothing tells an outsider that Atlas OS is there.
+
 ```
-GET  /phone/v1/hello    { "format": "atlas-phone-server/1", "pc": { "id", "name" } }
-POST /phone/v1/pair     → POST /api/phone/pair   (see "Proving the scan")
-GET  /phone/v1/bundle   → GET  /api/phone/bundle (see below)
+GET  /phone/v1/hello    → GET  /api/phone/hello    signed "hello" → { "format": "atlas-phone-server/1", "pc": { "id" } }
+POST /phone/v1/pair     → POST /api/phone/pair     only while a QR code is shown (see "Proving the scan")
+GET  /phone/v1/bundle   → GET  /api/phone/bundle   signed "get" (see below)
 ```
 
 **Finding the PC again.** There is no mDNS (it would need a native dependency packaged outside
-the app). The phone keeps the PC's id and addresses from the QR code; when none answers, it asks
-`hello` on the addresses of its own /24 network and keeps the one whose `pc.id` matches.
+the app). The phone keeps the PC's id and addresses from the QR code. When none answers it can try
+the addresses of its own /24 network, or **an address typed by hand**: Settings › Phone shows
+"This PC's address" (for example `192.168.0.138:47613`). In both cases the phone sends a signed
+`hello` and keeps the address only if the answer's `pc.id` is its PC.
 
-## Asking for the bundle
+## Signed requests
 
-Every request is signed with the phone's key:
+Requests from a paired phone are signed with its key:
 
 ```
-GET /phone/v1/bundle
 x-atlas-device: <device id>
 x-atlas-time:   <phone clock, Unix milliseconds>
 x-atlas-nonce:  <16–64 chars [A-Za-z0-9_-], new for every request>
-x-atlas-sig:    base64url(HMAC-SHA256(authKey, "atlas-get/1|" + device + "|" + time + "|" + nonce))
-x-atlas-rev:    <the envelope rev the phone already has>   (optional)
+x-atlas-sig:    base64url(HMAC-SHA256(authKey, "atlas-<what>/1|" + device + "|" + time + "|" + nonce))
+                with <what> = "hello" for /phone/v1/hello and "get" for /phone/v1/bundle
+x-atlas-rev:    <the envelope rev the phone already has>   (bundle only, optional)
+```
 
+The two kinds cannot be swapped: a "get" signature is not a valid "hello" and the other way round.
+
+```
+GET /phone/v1/bundle
 200 <atlas-phone-envelope/1>, ETag: <rev>      (PHONE-BUNDLE.md)
 304                                             nothing new since x-atlas-rev
-404 unknown_phone     not paired, or removed
-401 bad_signature | stale_request (clock more than 5 min off) | replayed (nonce already used)
+404 not_found         not paired, removed, or a wrong signature (indistinguishable)
+401 stale_request     clock more than 5 min off   (only with a valid signature)
+401 replayed          nonce already used          (only with a valid signature)
 ```
 
 The desktop app adds the owner's planner settings (daily load, working days, day start) to the
 request it forwards, so the phone gets the same plan as Calendar › Planning. A successful request
-updates the phone's "last seen".
+(hello or bundle) updates the phone's "last seen".
 
 ## Trying it without a phone
 
@@ -113,10 +126,11 @@ with Node 22+:
 node scripts/fake-phone.mjs pair "<the atlas-os://pair?… link>" "My laptop"
 node scripts/fake-phone.mjs sync
 node scripts/fake-phone.mjs find
+node scripts/fake-phone.mjs use 192.168.0.138:47613
 ```
 
 Read the link from the QR code with any QR reader app. `sync` prints the next planned days, then
-"Up to date" while nothing changes. In development (without the desktop app), run the phone server
+"Up to date" while nothing changes. `use` is the address typed by hand. In development (without the desktop app), run the phone server
 next to `npm run dev` with `node electron/phone-server.cjs http://127.0.0.1:3000`.
 
 ## On the PC

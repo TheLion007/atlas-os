@@ -26,11 +26,23 @@ function app(state: { phones: unknown[]; offer: unknown }) {
     ) => {
       calls.push({ method, path, init });
       if (path === "/api/phone") return json(200, { pc: { id: "pc-1", name: "PC" }, ...state });
-      if (path === "/api/phone/pair") return json(201, { ok: true });
+      if (path === "/api/phone/pair")
+        return init?.body?.includes("used")
+          ? json(404, {
+              error: { code: "unknown_code", message: "This QR code is not valid any more." },
+            })
+          : json(201, { ok: true });
+      // The app answers hello only to a signed request from a paired phone.
+      if (path === "/api/phone/hello")
+        return init?.headers?.["x-atlas-sig"] === "good"
+          ? json(200, { format: "atlas-phone-server/1", pc: { id: "pc-1" } })
+          : json(404, { error: { code: "not_found", message: "Not found." } });
       if (path.startsWith("/api/phone/bundle"))
-        return init?.headers?.["x-atlas-rev"] === "r1"
-          ? { status: 304, headers: { etag: "r1" }, text: "" }
-          : json(200, { rev: "r1" }, { etag: "r1" });
+        return init?.headers?.["x-atlas-device"] === "removed"
+          ? json(404, { error: { code: "not_found", message: "Not found.", detail: "x" } })
+          : init?.headers?.["x-atlas-rev"] === "r1"
+            ? { status: 304, headers: { etag: "r1" }, text: "" }
+            : json(200, { rev: "r1" }, { etag: "r1" });
       return json(404, {});
     },
   );
@@ -72,22 +84,50 @@ describe("the phone server", () => {
     expect(s.listening).toBe(false);
   });
 
-  it("answers hello with the PC's identity, and 404 to anything else", async () => {
-    const { base } = await started({ phones: [{}], offer: null });
-    const hello = await fetch(`${base}/phone/v1/hello`);
-    expect(await hello.json()).toEqual({
-      format: "atlas-phone-server/1",
-      pc: { id: "pc-1", name: "PC" },
+  it("answers hello only to a paired phone, and the same 404 to everything else", async () => {
+    const { base, a } = await started({ phones: [{}], offer: null });
+    const hello = await fetch(`${base}/phone/v1/hello`, {
+      headers: { "x-atlas-device": "d", "x-atlas-sig": "good", cookie: "no" },
     });
-    expect((await fetch(`${base}/api/graph`)).status).toBe(404);
-    expect((await fetch(`${base}/phone/v1/bundle`, { method: "POST" })).status).toBe(404);
+    expect(await hello.json()).toEqual({ format: "atlas-phone-server/1", pc: { id: "pc-1" } });
+    expect(a.calls.find((c) => c.path === "/api/phone/hello")?.init?.headers).toEqual({
+      "x-atlas-device": "d",
+      "x-atlas-sig": "good",
+    });
+    const answers = await Promise.all(
+      [
+        fetch(`${base}/phone/v1/hello`),
+        fetch(`${base}/phone/v1/hello`, { headers: { "x-atlas-sig": "forged" } }),
+        fetch(`${base}/phone/v1/bundle`, { headers: { "x-atlas-device": "removed" } }),
+        fetch(`${base}/api/graph`),
+        fetch(`${base}/phone/v1/bundle`, { method: "POST" }),
+      ].map(async (p) => {
+        const r = await p;
+        return [r.status, await r.text()];
+      }),
+    );
+    // Identical, so an outsider cannot tell one case (or Atlas OS) from another.
+    for (const ans of answers) expect(ans).toEqual([404, '{"error":{"code":"not_found"}}']);
   });
 
-  it("forwards a pairing, and refuses a body over 4 KB", async () => {
+  it("refuses to pair while no code is on screen, without reading or forwarding anything", async () => {
+    const { base, a } = await started({ phones: [{}], offer: null });
+    const res = await fetch(`${base}/phone/v1/pair`, { method: "POST", body: '{"device":"d"}' });
+    expect([res.status, await res.text()]).toEqual([404, '{"error":{"code":"not_found"}}']);
+    expect(a.calls.some((c) => c.path === "/api/phone/pair")).toBe(false);
+  });
+
+  it("forwards a pairing while a code is shown, with its precise refusal, and caps the body", async () => {
     const { base, a } = await started({ phones: [], offer: {} });
     const ok = await fetch(`${base}/phone/v1/pair`, { method: "POST", body: '{"device":"d"}' });
     expect(ok.status).toBe(201);
     expect(a.calls.find((c) => c.path === "/api/phone/pair")?.init?.body).toBe('{"device":"d"}');
+    const used = await fetch(`${base}/phone/v1/pair`, {
+      method: "POST",
+      body: '{"device":"used"}',
+    });
+    expect(used.status).toBe(404);
+    expect(((await used.json()) as { error: { code: string } }).error.code).toBe("unknown_code");
     const big = await fetch(`${base}/phone/v1/pair`, {
       method: "POST",
       body: "x".repeat(5000),

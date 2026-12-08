@@ -126,6 +126,18 @@ export function PhoneCard() {
         </div>
       )}
 
+      {status.data && status.data.addresses.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-sunk px-4 py-3 text-[13px]">
+          <span className="flex min-w-0 flex-col gap-[2px]">
+            <span className="text-fg-muted">{t("phone.address")}</span>
+            <span className="text-[12px] text-fg-subtle">{t("phone.addressHint")}</span>
+          </span>
+          <span className="num text-right select-all" data-testid="phone-address">
+            {status.data.addresses.map((a) => `${a}:${status.data.port}`).join(" · ")}
+          </span>
+        </div>
+      )}
+
       <div>
         <p className="mb-1 text-[13.5px] font-semibold">{t("phone.list")}</p>
         {status.data && status.data.phones.length === 0 && (

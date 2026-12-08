@@ -3,23 +3,27 @@
 /**
  * The phone server (phone sync, step P3). Atlas OS's own server only ever listens on 127.0.0.1;
  * this tiny one is the only thing that listens on the local network, and only while at least one
- * phone is paired or a pairing QR code is on screen. It knows three requests and forwards two of
- * them to the app's own server, which does all the checking:
+ * phone is paired or a pairing QR code is on screen. It forwards three requests to the app's own
+ * server, which does all the checking:
  *
- *   GET  /phone/v1/hello    → { format, pc: { id, name } }   (lets a phone find its PC again)
- *   POST /phone/v1/pair     → POST /api/phone/pair           (docs/PHONE-PAIRING.md)
- *   GET  /phone/v1/bundle   → GET  /api/phone/bundle          (signed by the phone; sealed answer)
+ *   GET  /phone/v1/hello    → GET  /api/phone/hello    (signed by a paired phone: "is this my PC?")
+ *   POST /phone/v1/pair     → POST /api/phone/pair     (only while a QR code is on screen)
+ *   GET  /phone/v1/bundle   → GET  /api/phone/bundle   (signed by a paired phone; sealed answer)
  *
- * Anything else gets 404. Only private-network and loopback callers are served, bodies are capped
- * at 4 KB, and each address is limited to 120 requests a minute. No dependency: Node's `http`.
+ * It answers only paired phones (and, during the 5 minutes a QR code is shown, the phone pairing
+ * with it). Everything else — an unknown path, an unpaired or removed phone, a wrong signature,
+ * pairing without a code on screen — gets the same 404, so nothing tells an outsider that Atlas OS
+ * is there. Only private-network and loopback callers are served, bodies are capped at 4 KB, and
+ * each address is limited to 120 requests a minute. No dependency: Node's `http`.
  *
- * Discovery: no mDNS (it would need a native dependency packaged outside the app). The QR code
- * gives the phone the PC's id and addresses; if the address changes, the phone asks `hello` on its
- * own subnet until the PC with that id answers.
+ * Finding the PC: no mDNS (it would need a native dependency packaged outside the app). The phone
+ * keeps the addresses from the QR code; if they stop answering it tries its subnet, or an address
+ * typed by hand (shown in Settings › Phone), with a signed hello.
  */
 const http = require("node:http");
 
-const FORMAT = "atlas-phone-server/1";
+const NOT_FOUND = { error: { code: "not_found" } };
+const SIGNED = ["x-atlas-device", "x-atlas-time", "x-atlas-nonce", "x-atlas-sig"];
 const PHONE_PORT = 47613;
 const MAX_BODY = 4 * 1024;
 const RATE_PER_MIN = 120;
@@ -77,7 +81,7 @@ function createPhoneServer(opts) {
   const log = opts.log ?? (() => {});
   const plannerQuery = opts.plannerQuery ?? (() => "");
   const hits = new Map();
-  let pc = null;
+  let offerShown = false;
   let server = null;
   let timer = null;
 
@@ -99,34 +103,30 @@ function createPhoneServer(opts) {
     const url = new URL(req.url || "/", "http://phone.local");
     try {
       if (req.method === "GET" && url.pathname === "/phone/v1/hello") {
-        if (!pc) return send(res, 503, { error: { code: "starting" } });
-        return send(res, 200, { format: FORMAT, pc });
+        const r = await opts.forward("GET", "/api/phone/hello", { headers: pick(req, SIGNED) });
+        return relay(res, r);
       }
       if (req.method === "POST" && url.pathname === "/phone/v1/pair") {
+        // Without a QR code on screen there is nothing to pair with: not even the body is read.
+        // (The code may have just appeared: look once before saying no.)
+        if (!offerShown) await refresh();
+        if (!offerShown) return send(res, 404, NOT_FOUND);
         const body = await readBody(req);
         const r = await opts.forward("POST", "/api/phone/pair", {
           headers: { "content-type": "application/json" },
           body,
         });
-        return relay(res, r);
+        // The phone holding the code on screen gets the precise reason (expired, already used…).
+        return relay(res, r, { exact404: true });
       }
       if (req.method === "GET" && url.pathname === "/phone/v1/bundle") {
-        const headers = {};
-        for (const h of [
-          "x-atlas-device",
-          "x-atlas-time",
-          "x-atlas-nonce",
-          "x-atlas-sig",
-          "x-atlas-rev",
-        ]) {
-          const v = req.headers[h];
-          if (typeof v === "string" && v.length <= 200) headers[h] = v;
-        }
         const q = await plannerQuery();
-        const r = await opts.forward("GET", `/api/phone/bundle${q ? `?${q}` : ""}`, { headers });
+        const r = await opts.forward("GET", `/api/phone/bundle${q ? `?${q}` : ""}`, {
+          headers: pick(req, [...SIGNED, "x-atlas-rev"]),
+        });
         return relay(res, r);
       }
-      return send(res, 404, { error: { code: "not_found" } });
+      return send(res, 404, NOT_FOUND);
     } catch (e) {
       if (e && e.code === "too_large") return send(res, 413, { error: { code: "too_large" } });
       log(`phone server: ${e && e.message ? e.message : e}`);
@@ -134,7 +134,19 @@ function createPhoneServer(opts) {
     }
   }
 
-  function relay(res, r) {
+  /** Only the named headers, short ones, are passed on. */
+  function pick(req, names) {
+    const out = {};
+    for (const h of names) {
+      const v = req.headers[h];
+      if (typeof v === "string" && v.length <= 200) out[h] = v;
+    }
+    return out;
+  }
+
+  /** The app's answer, with every "not found" made identical (no detail for an outsider). */
+  function relay(res, r, { exact404 = false } = {}) {
+    if (r.status === 404 && !exact404) return send(res, 404, NOT_FOUND);
     const headers = {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
@@ -176,7 +188,7 @@ function createPhoneServer(opts) {
       const r = await opts.forward("GET", "/api/phone");
       if (r.status !== 200) return;
       const s = JSON.parse(r.text);
-      pc = s.pc;
+      offerShown = !!s.offer;
       if (s.phones.length > 0 || s.offer) await listen();
       else await close();
     } catch (e) {
@@ -244,7 +256,6 @@ module.exports = {
   plannerQueryFrom,
   isAllowedPeer,
   PHONE_PORT,
-  FORMAT,
 };
 
 // Development helper: run the phone server next to `npm run dev` (no desktop app needed).

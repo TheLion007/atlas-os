@@ -12,6 +12,7 @@ import * as statusRoute from "@/app/api/phone/route";
 import * as offerRoute from "@/app/api/phone/offer/route";
 import * as pairRoute from "@/app/api/phone/pair/route";
 import * as bundleRoute from "@/app/api/phone/bundle/route";
+import * as helloRoute from "@/app/api/phone/hello/route";
 import * as phoneRoute from "@/app/api/phone/phones/[id]/route";
 import { parsePairingUri } from "@/domain/phone-pairing";
 import { openEnvelope, pairingProof } from "@/server/phone/envelope";
@@ -74,11 +75,12 @@ async function setup() {
   return { user, device: o.device, key, uri: offer.uri as string };
 }
 
-function signed(
+function signedHeaders(
   user: string,
   device: string,
   key: Buffer,
   extra: { time?: number; nonce?: string; rev?: string; sig?: string } = {},
+  what: "get" | "hello" = "get",
 ) {
   const time = String(extra.time ?? Date.now());
   const nonce = extra.nonce ?? randomBytes(16).toString("base64url");
@@ -88,11 +90,21 @@ function signed(
     "x-atlas-device": device,
     "x-atlas-time": time,
     "x-atlas-nonce": nonce,
-    "x-atlas-sig": extra.sig ?? requestSignature(key, device, time, nonce),
+    "x-atlas-sig": extra.sig ?? requestSignature(key, device, time, nonce, what),
   };
   if (extra.rev) headers["x-atlas-rev"] = extra.rev;
-  return bundleRoute.GET(new Request("http://127.0.0.1/api/phone/bundle?offset=60", { headers }));
+  return headers;
 }
+const signed = (...a: Parameters<typeof signedHeaders>) =>
+  bundleRoute.GET(
+    new Request("http://127.0.0.1/api/phone/bundle?offset=60", { headers: signedHeaders(...a) }),
+  );
+const hello = (user: string, device: string, key: Buffer, what: "get" | "hello" = "hello") =>
+  helloRoute.GET(
+    new Request("http://127.0.0.1/api/phone/hello", {
+      headers: signedHeaders(user, device, key, {}, what),
+    }),
+  );
 
 describe("a paired phone asks for its bundle", () => {
   it("gets it sealed for itself, without the locked project, then 'nothing new'", async () => {
@@ -115,8 +127,9 @@ describe("a paired phone asks for its bundle", () => {
     const { user, device, key } = await setup();
     const code = async (r: Response) =>
       ((await r.json()) as { error: { code: string } }).error.code;
+    // A wrong signature looks exactly like "no such phone".
     const forged = await signed(user, device, randomBytes(32));
-    expect([forged.status, await code(forged)]).toEqual([401, "bad_signature"]);
+    expect([forged.status, await code(forged)]).toEqual([404, "not_found"]);
     const old = await signed(user, device, key, { time: Date.now() - 10 * 60 * 1000 });
     expect([old.status, await code(old)]).toEqual([401, "stale_request"]);
     const nonce = randomBytes(16).toString("base64url");
@@ -125,6 +138,30 @@ describe("a paired phone asks for its bundle", () => {
     expect([replay.status, await code(replay)]).toEqual([401, "replayed"]);
     const other = await signed(h.newUser(), device, key);
     expect(other.status).toBe(404);
+  });
+
+  it('answers hello ("is this my PC?") only to a paired phone\'s own signature', async () => {
+    const { user, device, key, uri } = await setup();
+    const ok = await hello(user, device, key);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({
+      format: "atlas-phone-server/1",
+      pc: { id: parsePairingUri(uri)!.pcId },
+    });
+    // A bundle signature cannot be replayed as a hello, nor the other way round.
+    expect((await hello(user, device, key, "get")).status).toBe(404);
+    expect((await hello(user, device, randomBytes(32))).status).toBe(404);
+    expect((await hello(user, "x".repeat(24), key)).status).toBe(404);
+    await call(phoneRoute.DELETE, "DELETE", `/api/phone/phones/${device}`, { user, id: device });
+    expect((await hello(user, device, key)).status).toBe(404);
+  });
+
+  it("gives the address to type by hand in the status", async () => {
+    const { user } = await setup();
+    const status = (await call(statusRoute.GET, "GET", "/api/phone", { user })).body;
+    expect(status.port).toBe(47613);
+    expect(Array.isArray(status.addresses)).toBe(true);
+    for (const a of status.addresses) expect(a).toMatch(/^(10|172|192)\./);
   });
 
   it("gives nothing to a removed phone", async () => {
@@ -144,6 +181,7 @@ describe("the whole chain: fake phone → phone server → app", () => {
       "GET /api/phone": (r) => statusRoute.GET(r),
       "POST /api/phone/pair": (r) => pairRoute.POST(r),
       "GET /api/phone/bundle": (r) => bundleRoute.GET(r),
+      "GET /api/phone/hello": (r) => helloRoute.GET(r),
     };
     const forward = async (
       method: string,
@@ -183,11 +221,13 @@ describe("the whole chain: fake phone → phone server → app", () => {
       expect(first.stdout).not.toMatch(/Coffre|Tâche cachée/);
       const second = await run(process.execPath, [script, "sync"], { env });
       expect(second.stdout).toMatch(/Up to date/);
-      const hello = await (await fetch(`http://127.0.0.1:${port}/phone/v1/hello`)).json();
-      expect(hello).toMatchObject({
-        format: "atlas-phone-server/1",
-        pc: { id: parsePairingUri(offer.uri)!.pcId },
-      });
+      // An unsigned hello learns nothing; the paired phone finds its PC at a typed address.
+      const anon = await fetch(`http://127.0.0.1:${port}/phone/v1/hello`);
+      expect([anon.status, await anon.text()]).toEqual([404, '{"error":{"code":"not_found"}}']);
+      const typed = await run(process.execPath, [script, "use", `127.0.0.1:${port}`], { env });
+      expect(typed.stdout).toMatch(/found at 127\.0\.0\.1:\d+/);
+      const wrong = run(process.execPath, [script, "use", "127.0.0.1:9"], { env });
+      await expect(wrong).rejects.toThrow(/No answer from this phone's PC/);
     } finally {
       await server.stop();
     }
