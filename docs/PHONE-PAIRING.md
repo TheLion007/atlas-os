@@ -53,6 +53,63 @@ POST /phone/v1/pair            (the phone server of step P3, on the local networ
 
 The name is cleaned before it is stored and shown: one line, trimmed, at most 60 characters.
 
+## The phone server (step P3)
+
+Atlas OS's own server only listens on 127.0.0.1. A separate tiny server in the desktop app
+([`electron/phone-server.cjs`](../electron/phone-server.cjs), no dependency) is the only thing that
+listens on the local network, on port **47613**, and **only while a phone is paired or a QR code is
+on screen** (it checks every 5 seconds). It serves private-network and loopback callers only, caps
+bodies at 4 KB and limits each address to 120 requests a minute. Windows asks once to allow Atlas
+OS on private networks the first time it listens.
+
+```
+GET  /phone/v1/hello    { "format": "atlas-phone-server/1", "pc": { "id", "name" } }
+POST /phone/v1/pair     → POST /api/phone/pair   (see "Proving the scan")
+GET  /phone/v1/bundle   → GET  /api/phone/bundle (see below)
+```
+
+**Finding the PC again.** There is no mDNS (it would need a native dependency packaged outside
+the app). The phone keeps the PC's id and addresses from the QR code; when none answers, it asks
+`hello` on the addresses of its own /24 network and keeps the one whose `pc.id` matches.
+
+## Asking for the bundle
+
+Every request is signed with the phone's key:
+
+```
+GET /phone/v1/bundle
+x-atlas-device: <device id>
+x-atlas-time:   <phone clock, Unix milliseconds>
+x-atlas-nonce:  <16–64 chars [A-Za-z0-9_-], new for every request>
+x-atlas-sig:    base64url(HMAC-SHA256(authKey, "atlas-get/1|" + device + "|" + time + "|" + nonce))
+x-atlas-rev:    <the envelope rev the phone already has>   (optional)
+
+200 <atlas-phone-envelope/1>, ETag: <rev>      (PHONE-BUNDLE.md)
+304                                             nothing new since x-atlas-rev
+404 unknown_phone     not paired, or removed
+401 bad_signature | stale_request (clock more than 5 min off) | replayed (nonce already used)
+```
+
+The desktop app adds the owner's planner settings (daily load, working days, day start) to the
+request it forwards, so the phone gets the same plan as Calendar › Planning. A successful request
+updates the phone's "last seen".
+
+## Trying it without a phone
+
+[`scripts/fake-phone.mjs`](../scripts/fake-phone.mjs) plays the phone, written from these
+specifications only (it imports nothing from Atlas OS). From another computer on the same Wi-Fi,
+with Node 22+:
+
+```
+node scripts/fake-phone.mjs pair "<the atlas-os://pair?… link>" "My laptop"
+node scripts/fake-phone.mjs sync
+node scripts/fake-phone.mjs find
+```
+
+Read the link from the QR code with any QR reader app. `sync` prints the next planned days, then
+"Up to date" while nothing changes. In development (without the desktop app), run the phone server
+next to `npm run dev` with `node electron/phone-server.cjs http://127.0.0.1:3000`.
+
 ## On the PC
 
 - Table `phone_devices` (owner-only RLS): one row per phone, `pending` while its code is on screen,
@@ -65,12 +122,13 @@ The name is cleaned before it is stored and shown: one line, trimmed, at most 60
 ## API (the app's own local server, authenticated like every other route)
 
 ```
-GET    /api/phone               { pc, phones, offer }   offer = the code on screen, or null
+GET    /api/phone               { pc, phones, offer }
+GET    /api/phone/bundle        the sealed bundle for a signed phone request (via the phone server)   offer = the code on screen, or null
 POST   /api/phone/offer         show a new code (cancels the previous one)
 DELETE /api/phone/offer         hide the code: it stops working
 POST   /api/phone/pair          the phone's proof (see above)
 DELETE /api/phone/phones/:id    remove a phone
 ```
 
-Tests: `src/domain/phone-pairing.test.ts`, `tests/api/phone-pairing.test.ts`,
+Tests: `src/domain/phone-pairing.test.ts`, `tests/api/phone-pairing.test.ts`, `tests/api/phone-serve.test.ts`, `tests/unit/phone-server.test.ts`,
 `src/components/phone/phone-card.test.tsx`.
