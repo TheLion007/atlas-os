@@ -62,6 +62,77 @@ POST /phone/v1/pair            (the phone server of step P3, on the local networ
 
 The name is cleaned before it is stored and shown: one line, trimmed, at most 60 characters.
 
+## The phone server (step P3)
+
+Atlas OS's own server only listens on 127.0.0.1. A separate tiny server in the desktop app
+([`electron/phone-server.cjs`](../electron/phone-server.cjs), no dependency) is the only thing that
+listens on the local network, on port **47613**, and **only while a phone is paired or a QR code is
+on screen** (it checks every 5 seconds). It serves private-network and loopback callers only, caps
+bodies at 4 KB and limits each address to 120 requests a minute. Windows asks once to allow Atlas
+OS on private networks the first time it listens.
+
+**It answers only paired phones.** The one exception is pairing itself, and only during the
+5 minutes a QR code is on screen. Everything else (an unknown path, an unpaired or removed phone,
+a wrong signature, a pairing attempt with no code on screen) gets the very same answer,
+`404 {"error":{"code":"not_found"}}`, so nothing tells an outsider that Atlas OS is there.
+
+```
+GET  /phone/v1/hello    → GET  /api/phone/hello    signed "hello" → { "format": "atlas-phone-server/1", "pc": { "id" } }
+POST /phone/v1/pair     → POST /api/phone/pair     only while a QR code is shown (see "Proving the scan")
+GET  /phone/v1/bundle   → GET  /api/phone/bundle   signed "get" (see below)
+```
+
+**Finding the PC again.** There is no mDNS (it would need a native dependency packaged outside
+the app). The phone keeps the PC's id and addresses from the QR code. When none answers it can try
+the addresses of its own /24 network, or **an address typed by hand**: Settings › Phone shows
+"This PC's address" (for example `192.168.0.138:47613`). In both cases the phone sends a signed
+`hello` and keeps the address only if the answer's `pc.id` is its PC.
+
+## Signed requests
+
+Requests from a paired phone are signed with its key:
+
+```
+x-atlas-device: <device id>
+x-atlas-time:   <phone clock, Unix milliseconds>
+x-atlas-nonce:  <16–64 chars [A-Za-z0-9_-], new for every request>
+x-atlas-sig:    base64url(HMAC-SHA256(authKey, "atlas-<what>/1|" + device + "|" + time + "|" + nonce))
+                with <what> = "hello" for /phone/v1/hello and "get" for /phone/v1/bundle
+x-atlas-rev:    <the envelope rev the phone already has>   (bundle only, optional)
+```
+
+The two kinds cannot be swapped: a "get" signature is not a valid "hello" and the other way round.
+
+```
+GET /phone/v1/bundle
+200 <atlas-phone-envelope/1>, ETag: <rev>      (PHONE-BUNDLE.md)
+304                                             nothing new since x-atlas-rev
+404 not_found         not paired, removed, or a wrong signature (indistinguishable)
+401 stale_request     clock more than 5 min off   (only with a valid signature)
+401 replayed          nonce already used          (only with a valid signature)
+```
+
+The desktop app adds the owner's planner settings (daily load, working days, day start) to the
+request it forwards, so the phone gets the same plan as Calendar › Planning. A successful request
+(hello or bundle) updates the phone's "last seen".
+
+## Trying it without a phone
+
+[`scripts/fake-phone.mjs`](../scripts/fake-phone.mjs) plays the phone, written from these
+specifications only (it imports nothing from Atlas OS). From another computer on the same Wi-Fi,
+with Node 22+:
+
+```
+node scripts/fake-phone.mjs pair "<the atlas-os://pair?… link>" "My laptop"
+node scripts/fake-phone.mjs sync
+node scripts/fake-phone.mjs find
+node scripts/fake-phone.mjs use 192.168.0.138:47613
+```
+
+Read the link from the QR code with any QR reader app. `sync` prints the next planned days, then
+"Up to date" while nothing changes. `use` is the address typed by hand. In development (without the desktop app), run the phone server
+next to `npm run dev` with `node electron/phone-server.cjs http://127.0.0.1:3000`.
+
 ## On the PC
 
 - Table `phone_devices` (owner-only RLS): one row per phone, `pending` while its code is on screen,
@@ -74,12 +145,13 @@ The name is cleaned before it is stored and shown: one line, trimmed, at most 60
 ## API (the app's own local server, authenticated like every other route)
 
 ```
-GET    /api/phone               { pc, phones, offer }   offer = the code on screen, or null
+GET    /api/phone               { pc, phones, offer }
+GET    /api/phone/bundle        the sealed bundle for a signed phone request (via the phone server)   offer = the code on screen, or null
 POST   /api/phone/offer         show a new code (cancels the previous one)
 DELETE /api/phone/offer         hide the code: it stops working
 POST   /api/phone/pair          the phone's proof (see above)
 DELETE /api/phone/phones/:id    remove a phone
 ```
 
-Tests: `src/domain/phone-pairing.test.ts`, `tests/api/phone-pairing.test.ts`,
+Tests: `src/domain/phone-pairing.test.ts`, `tests/api/phone-pairing.test.ts`, `tests/api/phone-serve.test.ts`, `tests/unit/phone-server.test.ts`,
 `src/components/phone/phone-card.test.tsx`.

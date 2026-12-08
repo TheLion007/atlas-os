@@ -115,7 +115,7 @@ GET   /api/settings                       base currency (null until chosen), sce
 GET   /api/activity?limit=                what changed recently (survives object purge)
 GET   /api/calendar/ics                   the plan as an .ics file (locked projects never included)
 GET/POST/DELETE /api/calendar-sync/…      optional, off-by-default Google/Microsoft calendar (PLANNING.md)
-GET/POST/DELETE /api/phone/…              phone pairing by QR code (PHONE-PAIRING.md)
+GET/POST/DELETE /api/phone/…              phone pairing by QR code and the sealed bundle (PHONE-PAIRING.md); the LAN-facing phone server is electron/phone-server.cjs
 GET   /api/health                         liveness
 ```
 

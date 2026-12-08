@@ -12,6 +12,8 @@ export interface PairedPhone {
 export interface PhoneStatus {
   pc: { id: string; name: string };
   phones: PairedPhone[];
+  addresses: string[];
+  port: number;
   offer: { device: string; uri: string; expiresAt: string } | null;
 }
 

@@ -27,6 +27,9 @@ export interface PairedPhone {
 export interface PhoneStatus {
   pc: { id: string; name: string };
   phones: PairedPhone[];
+  /** Where a phone can reach this PC (to type by hand if the QR addresses stop working). */
+  addresses: string[];
+  port: number;
   /** The QR code on screen, while it can still be scanned. */
   offer: { device: string; uri: string; expiresAt: string } | null;
 }
@@ -98,10 +101,13 @@ export async function phoneStatus(
     const pending = rows.find(
       (r) => r.status === "pending" && Date.parse(iso(r.expires_at)) > now.getTime(),
     );
+    const hosts = opts.hosts ?? lanAddresses();
     return {
       pc,
       phones,
-      offer: pending ? offerOf(pc, pending, opts.hosts ?? lanAddresses()) : null,
+      addresses: hosts,
+      port: PHONE_PORT,
+      offer: pending ? offerOf(pc, pending, hosts) : null,
     };
   });
 }

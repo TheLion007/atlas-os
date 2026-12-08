@@ -19,6 +19,9 @@ export const phone = area(
     "phone.cancel": "Cancel",
     "phone.expired": "The code expired before a phone scanned it.",
     "phone.newCode": "Show a new code",
+    "phone.address": "This PC's address",
+    "phone.addressHint":
+      "Where your phone reaches this PC on your Wi-Fi. Useful if it no longer finds it (new Wi-Fi, new address).",
     "phone.list": "Paired phones",
     "phone.none": "No phone paired yet.",
     "phone.pairedOn": "Paired {when}",
@@ -51,6 +54,9 @@ export const phone = area(
     "phone.cancel": "Annuler",
     "phone.expired": "Le code a expiré avant qu’un téléphone le scanne.",
     "phone.newCode": "Afficher un nouveau code",
+    "phone.address": "Adresse de ce PC",
+    "phone.addressHint":
+      "Là où ton téléphone joint ce PC sur ton Wi-Fi. Utile s’il ne le retrouve plus (nouveau Wi-Fi, nouvelle adresse).",
     "phone.list": "Téléphones appairés",
     "phone.none": "Aucun téléphone appairé pour l’instant.",
     "phone.pairedOn": "Appairé le {when}",

@@ -35,6 +35,7 @@ const { createDeviceLock, HEARTBEAT_MS } = require("./device-lock.cjs");
 const { applyPendingImport } = require("./pending-import.cjs");
 const autoBackup = require("./auto-backup.cjs");
 const prefsSync = require("./prefs-sync.cjs");
+const phone = require("./phone-server.cjs");
 
 const PRODUCT = "Atlas OS";
 const REPO_URL = "https://github.com/TheLion007/atlas-os";
@@ -97,6 +98,8 @@ let server = null;
 let origin = null;
 let token = null;
 let quitting = false;
+/** The phone server (phone sync): listens on the local network only while a phone is paired. */
+let phoneServer = null;
 let logStream = null;
 
 function log(line) {
@@ -625,6 +628,12 @@ async function boot() {
   const window = createWindow(url);
   setupAutoUpdate({ app, getWindow: () => win, ipcMain, userData, log });
   startDataWatchers();
+  phoneServer = phone.createPhoneServer({
+    forward: phone.forwardTo(origin, TOKEN_HEADER, token),
+    plannerQuery: async () => phone.plannerQueryFrom(await currentPrefs()),
+    log,
+  });
+  void phoneServer.start();
   if (smokeFile) void runSmokeTest(window);
 }
 
@@ -768,6 +777,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("before-quit", () => {
     quitting = true;
     if (heartbeat) clearInterval(heartbeat);
+    if (phoneServer) void phoneServer.stop();
     if (deviceLock) deviceLock.release();
     if (server) {
       try {

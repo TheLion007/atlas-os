@@ -93,8 +93,9 @@ tard sans rien changer à l'appli téléphone.
   reste lié à 127.0.0.1 (toute la sécurité actuelle repose là-dessus : `src/server/local-owner.ts`).
   Il n'expose que `POST /phone/v1/pair` et `GET /phone/v1/bundle`, et seulement s'il y a un
   téléphone appairé ou un appairage en cours.
-- Le PC s'annonce sur le réseau local (mDNS `_atlas-os._tcp`) : si son adresse IP change, le
-  téléphone le retrouve sans nouvel appairage.
+- Si l'adresse IP du PC change, le téléphone le retrouve sans nouvel appairage : il interroge
+  `GET /phone/v1/hello` sur les adresses de son sous-réseau et garde celle qui répond avec
+  l'identifiant du PC reçu dans le QR (pas de mDNS : voir P3).
 - Le téléphone demande le paquet à l'ouverture de l'appli, au retour sur le Wi-Fi, et en
   arrière-plan toutes les 15 min environ (WorkManager). Réponse « rien de nouveau » si le plan n'a
   pas changé.
@@ -141,7 +142,7 @@ Téléphone avec le QR (valable 5 min, à usage unique) et la révocation.
 _Test : tests unitaires et d'API, et à l'écran : le QR s'affiche, expire, et un téléphone révoqué
 disparaît._
 
-**P3 — Le serveur local du téléphone.** Petit serveur dans Electron (`/phone/v1/pair` et
+**P3 — Le serveur local du téléphone.** ✅ Fait. Adaptation : pas de mDNS (il faudrait embarquer une dépendance native hors de l'appli) ; le téléphone retrouve le PC par un `hello` signé, sur son sous-réseau ou à une adresse saisie à la main (affichée dans Paramètres › Téléphone). Le serveur ne répond qu'aux téléphones appairés (et, pendant les 5 minutes d'un QR affiché, à l'appairage) ; tout le reste reçoit le même « introuvable ». Petit serveur dans Electron (`/phone/v1/pair` et
 `/phone/v1/bundle`), annonce mDNS, règle de pare-feu.
 _Test : un petit script « faux téléphone », fourni dans le dépôt, s'appaire avec le contenu d'un QR
 et récupère le paquet depuis un autre appareil du Wi-Fi. Une clé révoquée ou fausse est refusée._

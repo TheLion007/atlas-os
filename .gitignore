@@ -57,3 +57,4 @@ npm-debug.log*
 *.atlasbackup
 atlas.lock
 /sauvegardes/
+fake-phone.json

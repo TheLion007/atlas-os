@@ -44,7 +44,13 @@ function server(opts: { hosts?: string[]; ttlMs?: number } = {}) {
       state.phones = state.phones.filter((p) => !path.endsWith(p.id));
       return new Response(null, { status: 204 });
     }
-    return Response.json({ pc, phones: state.phones, offer: state.offer });
+    return Response.json({
+      pc,
+      phones: state.phones,
+      offer: state.offer,
+      addresses: opts.hosts ?? ["192.168.1.20"],
+      port: 47613,
+    });
   });
   vi.stubGlobal("fetch", fetchMock);
   return state;
@@ -67,6 +73,21 @@ afterEach(() => {
 });
 
 describe("Settings › Phone", () => {
+  it("shows this PC's address to type by hand, and nothing when it has none", async () => {
+    server({ hosts: ["192.168.1.20", "10.0.0.5"] });
+    const first = mount();
+    expect((await screen.findByTestId("phone-address")).textContent).toBe(
+      "192.168.1.20:47613 · 10.0.0.5:47613",
+    );
+    expect(screen.getByText("Adresse de ce PC")).toBeTruthy();
+    first.unmount();
+    vi.unstubAllGlobals();
+    server({ hosts: [] });
+    mount();
+    await screen.findByText("Aucun téléphone appairé pour l’instant.");
+    expect(screen.queryByTestId("phone-address")).toBeNull();
+  });
+
   it("shows the QR code on demand with its countdown, and hides it on Cancel", async () => {
     const user = userEvent.setup();
     server();
