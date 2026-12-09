@@ -50,5 +50,8 @@ jobs:
             release/Atlas-OS-Setup-*.exe
             release/Atlas-OS-Setup-*.exe.blockmap
             release/latest.yml
-          generate_release_notes: true
+          # The notes written for this version (English, then French), present from the moment the
+          # release is published.
+          name: Atlas OS ${{ github.ref_name }}
+          body_path: docs/release-notes/${{ github.ref_name }}.md
           fail_on_unmatched_files: true
