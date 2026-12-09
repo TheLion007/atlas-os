@@ -5,13 +5,7 @@ import { useEffect, useState } from "react";
 import { workedMs, type Review } from "@/domain/stopwatch";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useTimer } from "@/lib/timer-store";
-
-/** `datetime-local` wants local time as "YYYY-MM-DDTHH:MM". */
-const toLocalInput = (ms: number): string => {
-  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
-  return d.toISOString().slice(0, 16);
-};
-const fromLocalInput = (v: string): number => new Date(v).getTime();
+import { chosenStop, toLocalInput } from "./local-time";
 
 const hm = (ms: number, locale: string) =>
   new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
@@ -90,9 +84,9 @@ function ReviewForm({ review }: { review: Review }) {
   const { t, locale } = useI18n();
   const keep = useTimer((s) => s.swKeepGoing);
   const finishAt = useTimer((s) => s.swFinishAt);
-  const [value, setValue] = useState(() =>
-    toLocalInput(review.reason === "long" ? Date.now() : review.lastSeenAt),
-  );
+  // The suggested stop: where the app was last seen alive, or now for a forgotten stopwatch.
+  const [suggested] = useState(() => (review.reason === "long" ? Date.now() : review.lastSeenAt));
+  const [value, setValue] = useState(() => toLocalInput(suggested));
   const [hours] = useState(() =>
     Math.floor(workedMs(useTimer.getState().stopwatch, Date.now()) / 3_600_000),
   );
@@ -116,6 +110,7 @@ function ReviewForm({ review }: { review: Review }) {
             {t("tm.rv.time")}
             <input
               type="datetime-local"
+              step={1}
               value={value}
               onChange={(e) => setValue(e.target.value)}
               className="h-10 rounded-control border border-border-strong bg-surface px-3 text-[13px]"
@@ -133,7 +128,7 @@ function ReviewForm({ review }: { review: Review }) {
             <button
               type="button"
               disabled={!value}
-              onClick={() => finishAt(fromLocalInput(value), Date.now())}
+              onClick={() => finishAt(chosenStop(value, suggested), Date.now())}
               className="inline-flex h-10 items-center rounded-control border border-fg px-4 transition-colors duration-(--duration-hover) hover:bg-hover disabled:opacity-60"
             >
               {t("tm.rv.stopAt")}
