@@ -10,7 +10,10 @@ import { usePrefs } from "@/lib/feedback/prefs";
 import { playSound } from "@/lib/feedback/sound";
 import { useTimer } from "@/lib/timer-store";
 import { remainingMs, SESSION_POINTS, totalMs, type Completion } from "@/domain/timer";
+import { MIN as MS_MIN, type StopwatchEvent } from "@/domain/stopwatch";
+import { desktopBridge } from "@/lib/desktop";
 import { useUi } from "../shell/ui-store";
+import { StopwatchOverlay } from "./StopwatchOverlay";
 
 /** The time left on the timer, refreshed while it runs. */
 export function useRemaining(): number {
@@ -117,6 +120,12 @@ export function useTimerActions() {
   return {
     toggle: () => {
       const s = store.getState();
+      if (s.stopwatch.phase !== "idle") {
+        // One thing at a time: a running stopwatch is not shadowed by a countdown.
+        playSound("error");
+        useFeedback.getState().react("sleep", t("tm.sw.busy"));
+        return;
+      }
       if (s.timer.mode === "break") {
         playSound("error");
         useFeedback.getState().react("sleep", t("tm.sayBreak"));
@@ -165,17 +174,127 @@ export function useTimerToggle(): () => void {
  */
 export function TimerEngine() {
   const effects = useTimerEffects();
+  const onBreakEvent = useBreakEvents();
   useEffect(() => {
     void useTimer.persist.rehydrate();
   }, []);
   useEffect(() => {
-    const run = () => effects(useTimer.getState().tick(Date.now()));
+    const run = () => {
+      const now = Date.now();
+      effects(useTimer.getState().tick(now));
+      onBreakEvent(useTimer.getState().swTick(now));
+    };
     const id = window.setInterval(run, 1000);
     document.addEventListener("visibilitychange", run);
     return () => {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", run);
     };
-  }, [effects]);
-  return null;
+  }, [effects, onBreakEvent]);
+  return <StopwatchOverlay />;
+}
+
+/** Time worked on the stopwatch, refreshed while it counts or rests. */
+export function useStopwatchNow(): number {
+  const phase = useTimer((s) => s.stopwatch.phase);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (phase !== "working" && phase !== "resting") return;
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [phase]);
+  return now;
+}
+
+/** "1:05:09" — the stopwatch has no upper limit, so hours come first when needed. */
+export function clockHms(ms: number): string {
+  const s = Math.floor(Math.max(0, ms) / 1000);
+  const h = Math.floor(s / 3600);
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+/** "1 h 05" / "12 min" for a duration in ms, as the day's summary writes it. */
+export function workedLabel(ms: number): string {
+  const m = Math.round(ms / MS_MIN);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+
+/** Tells the person with a system notification (the desktop app), when they allow it. */
+export function notify(title: string, body: string): void {
+  try {
+    const bridge = desktopBridge();
+    if (bridge?.notify) void bridge.notify(title, body);
+    else if (typeof Notification !== "undefined" && Notification.permission === "granted")
+      new Notification(title, { body });
+  } catch {
+    /* a notification that cannot be shown is not worth an error */
+  }
+}
+
+/** A break begins or ends: Pip, a toast, a sound and a system notification say so. */
+export function useBreakEvents() {
+  const { t } = useI18n();
+  const pushToast = useUi((s) => s.pushToast);
+  return useCallback(
+    (event: StopwatchEvent) => {
+      if (event === "break-start") {
+        const rest = useTimer.getState().swSettings.restMin;
+        const text = t("tm.sw.breakToast", { count: rest });
+        playSound("create");
+        useFeedback.getState().react("sleep", t("tm.sw.sayRest"));
+        pushToast(text);
+        notify(t("tm.sw.rest"), text);
+      } else if (event === "break-end") {
+        playSound("create");
+        useFeedback.getState().react("happy", t("tm.sw.sayRestOver"));
+        pushToast(t("tm.sw.breakOverToast"));
+        notify(t("tm.sw.rest"), t("tm.sw.breakOverToast"));
+      }
+    },
+    [pushToast, t],
+  );
+}
+
+/** The stopwatch's buttons, with the right reaction to each. */
+export function useStopwatchActions() {
+  const { t } = useI18n();
+  const pushToast = useUi((s) => s.pushToast);
+  const target = useTimerTarget();
+  const store = useTimer;
+  return {
+    toggle: () => {
+      const s = store.getState();
+      if (s.timer.running || s.timer.mode === "break") {
+        playSound("error");
+        return;
+      }
+      playSound("click");
+      const starting = s.stopwatch.phase === "idle";
+      if (starting) s.setProject(target.projectId, target.task);
+      s.swToggle(Date.now());
+      if (starting) useFeedback.getState().react("happy", t("tm.sw.sayGo"));
+    },
+    finish: () => {
+      const s = store.getState();
+      if (s.stopwatch.phase === "idle") return;
+      const now = Date.now();
+      const done = s.swFinish(now);
+      playSound("click");
+      pushToast(
+        done
+          ? t("tm.sw.recorded", { time: workedLabel(done.minutes * MS_MIN) })
+          : t("tm.sw.tooShort"),
+      );
+    },
+    skip: () => {
+      playSound("click");
+      store.getState().swSkipBreak(Date.now());
+    },
+    postpone: () => {
+      playSound("click");
+      store.getState().swPostpone(Date.now());
+    },
+  };
 }

@@ -85,6 +85,8 @@ export interface AtlasData {
 export interface AtlasDesktop {
   getInfo(): Promise<DesktopInfo>;
   openDataFolder(): Promise<string>;
+  /** A system notification. Absent from an older desktop shell. */
+  notify?(title: string, body: string): Promise<boolean>;
   /** Absent from an older desktop shell. */
   updates?: AtlasUpdates;
   /** Absent from an older desktop shell. */

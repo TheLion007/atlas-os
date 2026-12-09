@@ -26,6 +26,7 @@ try {
 contextBridge.exposeInMainWorld("atlasDesktop", {
   getInfo: () => ipcRenderer.invoke("atlas:info"),
   openDataFolder: () => ipcRenderer.invoke("atlas:open-data-folder"),
+  notify: (title, body) => ipcRenderer.invoke("atlas:notify", title, body),
   /** Updates: the state, the actions the person can take, and a subscription to changes. */
   /** "Mes données": the data folder, backups, read-only mode, the daily backup. */
   data: {

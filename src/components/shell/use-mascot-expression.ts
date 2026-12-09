@@ -17,7 +17,7 @@ export function useMascotExpression(): Reading {
   const errorUntil = useMascotContext((s) => s.errorUntil);
   const greetUntil = useMascotContext((s) => s.greetUntil);
   const dizzyUntil = useMascotContext((s) => s.dizzyUntil);
-  const timerRunning = useTimer((s) => s.timer.running);
+  const timerRunning = useTimer((s) => s.timer.running || s.stopwatch.phase === "working");
   const [now, setNow] = useState(() => Date.now());
 
   // A timed signal (an error, the welcome) ends by itself: look again exactly when it does.

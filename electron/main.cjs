@@ -15,6 +15,7 @@ const {
   app,
   BrowserWindow,
   Menu,
+  Notification,
   dialog,
   ipcMain,
   nativeTheme,
@@ -637,6 +638,9 @@ async function boot() {
   if (smokeFile) void runSmokeTest(window);
 }
 
+// Windows groups and shows notifications under this id (it is the installer's appId).
+if (process.platform === "win32" && packaged) app.setAppUserModelId("com.atlasos.app");
+
 // ----- what the page may ask of the app ---------------------------------------------------------
 ipcMain.handle("atlas:info", () => ({
   version: app.getVersion(),
@@ -646,6 +650,14 @@ ipcMain.handle("atlas:info", () => ({
   packaged,
 }));
 ipcMain.handle("atlas:open-data-folder", () => shell.openPath(dataRoot));
+// A system notification (the stopwatch's break). The page's own Notification API is not used: the
+// permission handler above refuses every web permission, on purpose.
+ipcMain.handle("atlas:notify", (_e, title, body) => {
+  if (!Notification.isSupported()) return false;
+  if (typeof title !== "string" || typeof body !== "string") return false;
+  new Notification({ title: title.slice(0, 120), body: body.slice(0, 300), silent: false }).show();
+  return true;
+});
 
 // ----- "Mes données": where the data lives, backups, the lock ----------------------------------
 const dataInfo = () => {

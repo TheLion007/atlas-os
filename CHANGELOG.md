@@ -3,6 +3,16 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## Unreleased / Non publié
+
+### English
+
+- **Stopwatch.** The Timer screen now has a second mode next to the focus timer (which is unchanged, with its mandatory break): a stopwatch that counts up with no limit, to log your real hours. It attaches to a project and, if you like, a task, and records the real time on stop (in the project's tracking and the monthly review; you can edit a recorded duration). Automatic breaks, on by default: every 60 min of work (adjustable) counting stops for a 10 min break (adjustable) announced by Pip and a notification, with a countdown; skip it, postpone it by 10 min, or turn automatic breaks off. Break time is never counted as work. The time comes from timestamps, so it stays right when the window is closed or the PC sleeps; after 8 hours, or if the app was closed or the PC asleep while it counted, it asks when you really stopped instead of recording false time. No database change.
+
+### Français
+
+- **Chronomètre.** L’écran Minuteur a un second mode à côté du minuteur de concentration (inchangé, avec sa pause obligatoire) : un chronomètre qui compte vers le haut, sans limite, pour relever tes vraies heures. Il se rattache à un projet et, si tu veux, à une tâche, et enregistre le temps réel à l’arrêt (dans le suivi du projet et le bilan mensuel ; une durée enregistrée peut être modifiée). Pauses automatiques, activées par défaut : toutes les 60 min de travail (réglable) le chronomètre s’arrête de compter pour une pause de 10 min (réglable), annoncée par Pip et par une notification, avec un compte à rebours ; tu peux la passer, la reporter de 10 min, ou désactiver les pauses automatiques. Le temps de pause n’est jamais compté comme travail. Le temps est calculé à partir d’horodatages : il reste juste si la fenêtre est fermée ou le PC en veille ; après 8 heures, ou si l’appli était fermée ou le PC en veille pendant le comptage, il te demande quand tu t’es vraiment arrêté·e au lieu d’enregistrer du temps faux. Aucun changement de base de données.
+
 ## 1.3.0 — 2026-12-09 — Smart planning, calendar export, padlock / Planification intelligente, export agenda, cadenas
 
 ### English
