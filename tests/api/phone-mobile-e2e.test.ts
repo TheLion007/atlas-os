@@ -10,7 +10,7 @@ import * as finishRoute from "@/app/api/phone/pair-code/finish/route";
 import * as startRoute from "@/app/api/phone/pair-code/start/route";
 import * as statusRoute from "@/app/api/phone/route";
 import { PAIRING_TTL_MS } from "@/domain/phone-pairing";
-import { createOffer } from "@/server/phone/pairing";
+import { createOffer, revokePhone } from "@/server/phone/pairing";
 import { createApiHarness, type ApiHarness } from "../support/pglite-db";
 
 /**
@@ -47,6 +47,7 @@ describe.skipIf(!present)("the phone app against Atlas OS's real phone server", 
   let pairWithCode: (i: { address: string; code: string }, d: any) => Promise<any>;
   let pairWithPc: (o: any, d: any) => Promise<any>;
   let parsePairingLink: (t: string) => any;
+  let checkPc: (p: any, d: any) => Promise<string>;
   let helloHeaders: (p: any, t: number, n: string) => Record<string, string>;
 
   beforeAll(async () => {
@@ -57,6 +58,7 @@ describe.skipIf(!present)("the phone app against Atlas OS's real phone server", 
     pairWithPc = pr.pairWithPc;
     parsePairingLink = pr.parsePairingLink;
     helloHeaders = pr.helloHeaders;
+    checkPc = (await load("src/protocol/hello.ts")).checkPc;
   }, 60_000);
 
   afterAll(async () => {
@@ -140,6 +142,22 @@ describe.skipIf(!present)("the phone app against Atlas OS's real phone server", 
       ),
     });
     expect(forged.status).toBe(404);
+  });
+
+  it("a removed phone gets the PC's neutral 404, and the app says the PC no longer recognises it", async () => {
+    const st = await setup();
+    const r = await pairWithCode({ address: address(), code: st.offer!.code }, deps());
+    const pairing = r.pairing;
+    const hello = () =>
+      checkPc(pairing, deps({ fetch: (u: string, i: RequestInit) => fetch(u, i) }));
+    expect(await hello()).toBe("ok");
+    // Settings › Phone › Remove.
+    expect(await revokePhone(h.db, user, pairing.device)).toBe(true);
+    const signed = helloHeaders(pairing, Date.now(), randomBytes(16).toString("base64url"));
+    const removed = await fetch(`${base}/phone/v1/hello`, { headers: signed });
+    const outsider = await fetch(`${base}/phone/v1/hello`);
+    expect([removed.status, await removed.text()]).toEqual([404, await outsider.text()]); // same answer
+    expect(await hello()).toBe("not_recognised");
   });
 
   it("explains a wrong code, and the right one still works", async () => {
