@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useGraph, useProgress } from "@/client/hooks";
 import { useSource } from "@/client/provider";
 import { focusMinutes, formatFocus, monthCells, monthLevel } from "@/domain/focus";
+import { EVERY_RANGE, REST_RANGE, workedMs } from "@/domain/stopwatch";
 import { breakMinutes, MAX_MINUTES, MIN_MINUTES, PRESETS } from "@/domain/timer";
 import { MascotHero } from "@/design/mascot3d/MascotHero";
 import { useMascotExpression, useWornOutfit } from "@/components/shell/use-mascot-expression";
@@ -15,8 +16,11 @@ import { playSound } from "@/lib/feedback/sound";
 import { useTimer } from "@/lib/timer-store";
 import {
   clock,
+  clockHms,
   useFraction,
   useRemaining,
+  useStopwatchActions,
+  useStopwatchNow,
   useTimerActions,
   useTimerTarget,
 } from "../timer/use-timer";
@@ -44,6 +48,14 @@ export function TimerLens() {
   const setMinutes = useTimer((s) => s.setMinutes);
   const setProject = useTimer((s) => s.setProject);
   const setTask = useTimer((s) => s.setTask);
+  const mode = useTimer((s) => s.mode);
+  const setMode = useTimer((s) => s.setMode);
+  const sw = useTimer((s) => s.stopwatch);
+  const swSettings = useTimer((s) => s.swSettings);
+  const setSwSettings = useTimer((s) => s.setSwSettings);
+  const editSession = useTimer((s) => s.editSession);
+  const swActions = useStopwatchActions();
+  const swNow = useStopwatchNow();
   const actions = useTimerActions();
   const target = useTimerTarget();
   const left = useRemaining();
@@ -55,7 +67,18 @@ export function TimerLens() {
   const today = source?.today() ?? localDay();
   const day = localDay();
   const onBreak = timer.mode === "break";
-  const busy = timer.running || onBreak;
+  const isSw = mode === "stopwatch";
+  const swResting = sw.phase === "resting";
+  const swWorked = workedMs(sw, swNow);
+  const swBusy = sw.phase !== "idle";
+  const busy = isSw ? swBusy : timer.running || onBreak;
+  const modeLocked = swBusy || timer.running || onBreak;
+  // The ring of the stopwatch fills toward the next break (and empties during a break).
+  const swFrac = swResting
+    ? Math.max(0, ((sw.restEndsAt ?? swNow) - swNow) / (swSettings.restMin * 60_000))
+    : sw.dueAtMs === null || sw.phase === "idle"
+      ? 0
+      : Math.min(1, swWorked / sw.dueAtMs);
 
   const nodes = useMemo(() => graph.data?.nodes ?? [], [graph.data]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
@@ -90,17 +113,44 @@ export function TimerLens() {
   }).format(new Date());
   const dows = ["L", "M", "M", "J", "V", "S", "D"];
 
-  const label = onBreak ? t("tm.break") : timer.running ? t("tm.focusRunning") : t("tm.focus");
+  const timerLabel = onBreak ? t("tm.break") : timer.running ? t("tm.focusRunning") : t("tm.focus");
   const taskLine = onBreak ? t("tm.breakTask") : target.task || t("tm.freeWork");
-  const ringColor = onBreak ? "var(--color-positive)" : "var(--color-accent)";
-  const mainLabel = onBreak
+  const ringColor = onBreak || swResting ? "var(--color-positive)" : "var(--color-accent)";
+  const timerMain = onBreak
     ? t("tm.onBreak")
     : timer.running
       ? t("tm.pause")
       : left < timer.minutes * 60_000 - 500
         ? t("tm.resume")
         : t("tm.start");
-  const say = onBreak ? t("tm.sayBreak") : timer.running ? t("tm.sayGo") : t("tm.sayIdle");
+  const timerSay = onBreak ? t("tm.sayBreak") : timer.running ? t("tm.sayGo") : t("tm.sayIdle");
+  const label = isSw
+    ? swResting
+      ? t("tm.sw.rest")
+      : sw.phase === "working"
+        ? t("tm.sw.working")
+        : sw.phase === "paused"
+          ? t("tm.sw.paused")
+          : t("tm.sw.idle")
+    : timerLabel;
+  const mainLabel = isSw
+    ? swResting
+      ? t("tm.sw.skip")
+      : sw.phase === "working"
+        ? t("tm.pause")
+        : sw.phase === "paused"
+          ? t("tm.resume")
+          : t("tm.start")
+    : timerMain;
+  const say = isSw
+    ? swResting
+      ? t("tm.sw.sayRest")
+      : sw.phase === "working"
+        ? t("tm.sw.sayGo")
+        : sw.phase === "paused"
+          ? t("tm.sw.sayPaused")
+          : t("tm.sw.sayIdle")
+    : timerSay;
   const round =
     "grid size-12 place-items-center rounded-full border border-border-strong bg-surface transition-transform duration-300 ease-(--ease-spring) active:scale-90";
   const field =
@@ -112,10 +162,33 @@ export function TimerLens() {
         aria-label={t("nav.timer")}
         className="flex min-w-[320px] flex-[1_1_480px] flex-col items-center gap-5 rounded-[26px] border border-border bg-surface p-7 shadow-card"
       >
+        <div role="group" aria-label={t("tm.mode")} className="flex rounded-full bg-sunk p-1">
+          {(["timer", "stopwatch"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              disabled={modeLocked}
+              aria-pressed={mode === k}
+              onClick={() => {
+                playSound("click");
+                setMode(k);
+              }}
+              className={cn(
+                "h-9 rounded-full px-5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed",
+                mode === k ? "bg-fg text-bg" : "text-fg-muted disabled:opacity-60",
+              )}
+            >
+              {t(k === "timer" ? "tm.mode.timer" : "tm.mode.stopwatch")}
+            </button>
+          ))}
+        </div>
+
         <div className="flex w-full flex-col items-center gap-1">
           <MascotHero
             kind={kind}
-            expression={onBreak ? (timer.running ? "happy" : "idle") : pip.expression}
+            expression={
+              swResting ? "sleeping" : onBreak ? (timer.running ? "happy" : "idle") : pip.expression
+            }
             outfit={worn}
             size={170}
             track={tracks}
@@ -144,7 +217,7 @@ export function TimerLens() {
               strokeWidth="16"
               strokeLinecap="round"
               strokeDasharray={C}
-              strokeDashoffset={C * (1 - frac)}
+              strokeDashoffset={C * (1 - (isSw ? swFrac : frac))}
               style={{ transition: "stroke-dashoffset .9s linear, stroke .4s" }}
             />
           </svg>
@@ -160,17 +233,21 @@ export function TimerLens() {
               aria-live="off"
               className="num text-[72px] leading-none font-medium tracking-[-0.03em]"
             >
-              {clock(left)}
+              {isSw
+                ? swResting
+                  ? clock((sw.restEndsAt ?? swNow) - swNow)
+                  : clockHms(swWorked)
+                : clock(left)}
             </span>
             <span className="flex max-w-[220px] items-center gap-2 text-[12.5px] text-fg-muted">
-              {!onBreak && (
+              {(!onBreak || isSw) && (
                 <i
                   className="size-2 flex-none rounded-full"
                   style={{ background: colorOf(target.projectId) }}
                 />
               )}
               <span className="truncate">
-                {onBreak ? taskLine : (project?.title ?? t("tm.noProject"))}
+                {onBreak && !isSw ? taskLine : (project?.title ?? t("tm.noProject"))}
               </span>
             </span>
           </div>
@@ -182,7 +259,7 @@ export function TimerLens() {
             title={t("tm.reset")}
             aria-label={t("tm.reset")}
             onClick={actions.reset}
-            className={cn(round, "hover:-rotate-[60deg]")}
+            className={cn(round, "hover:-rotate-[60deg]", isSw && "hidden")}
           >
             <svg
               width="18"
@@ -200,12 +277,20 @@ export function TimerLens() {
           </button>
           <button
             type="button"
-            onClick={actions.toggle}
+            onClick={isSw ? (swResting ? swActions.skip : swActions.toggle) : actions.toggle}
             className="inline-flex h-14 items-center gap-3 rounded-full bg-accent px-8 text-[16px] font-semibold text-on-accent shadow-glow transition-transform duration-300 ease-(--ease-spring) hover:-translate-y-[3px] hover:scale-[1.03] active:scale-[0.94]"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path
-                d={timer.running && !onBreak ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z"}
+                d={
+                  isSw
+                    ? sw.phase === "working"
+                      ? "M7 5h4v14H7zM13 5h4v14h-4z"
+                      : "M8 5v14l11-7z"
+                    : timer.running && !onBreak
+                      ? "M7 5h4v14H7zM13 5h4v14h-4z"
+                      : "M8 5v14l11-7z"
+                }
               />
             </svg>
             {mainLabel}
@@ -215,9 +300,9 @@ export function TimerLens() {
           </button>
           <button
             type="button"
-            title={t("tm.finish")}
-            aria-label={t("tm.finish")}
-            onClick={actions.finish}
+            title={isSw ? t("tm.sw.finish") : t("tm.finish")}
+            aria-label={isSw ? t("tm.sw.finish") : t("tm.finish")}
+            onClick={isSw ? swActions.finish : actions.finish}
             className={cn(round, "hover:scale-110")}
           >
             <svg
@@ -236,44 +321,69 @@ export function TimerLens() {
           </button>
         </div>
 
-        <div className="flex w-full flex-wrap items-stretch gap-3">
-          {PRESETS.map((m) => (
-            <button
-              key={m}
-              type="button"
-              disabled={busy}
-              aria-pressed={timer.minutes === m}
-              onClick={() => {
-                playSound("click");
-                setMinutes(m);
-              }}
-              className={cn(
-                "flex min-w-[88px] flex-1 flex-col items-center gap-[2px] rounded-[14px] border px-3 py-3 transition-[transform,background-color] duration-300 ease-(--ease-spring) hover:-translate-y-[2px] disabled:opacity-60 disabled:hover:translate-y-0",
-                timer.minutes === m ? "border-fg bg-fg text-bg" : "border-border-strong bg-surface",
-              )}
-            >
-              <span className="text-[15px] font-bold">{t("tm.minutes", { count: m })}</span>
-              <span
-                className={cn("text-[11px]", timer.minutes === m ? "text-bg/70" : "text-fg-subtle")}
+        {isSw && swResting && (
+          <button
+            type="button"
+            onClick={swActions.postpone}
+            className="h-10 rounded-full border border-border-strong bg-surface px-5 text-[13px] font-semibold"
+          >
+            {t("tm.sw.postpone")}
+          </button>
+        )}
+
+        {isSw ? (
+          <StopwatchSettings
+            settings={swSettings}
+            onChange={(p) => setSwSettings(p, Date.now())}
+            nextIn={
+              sw.phase === "idle" || swResting || sw.dueAtMs === null ? null : sw.dueAtMs - swWorked
+            }
+          />
+        ) : (
+          <div className="flex w-full flex-wrap items-stretch gap-3">
+            {PRESETS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={busy}
+                aria-pressed={timer.minutes === m}
+                onClick={() => {
+                  playSound("click");
+                  setMinutes(m);
+                }}
+                className={cn(
+                  "flex min-w-[88px] flex-1 flex-col items-center gap-[2px] rounded-[14px] border px-3 py-3 transition-[transform,background-color] duration-300 ease-(--ease-spring) hover:-translate-y-[2px] disabled:opacity-60 disabled:hover:translate-y-0",
+                  timer.minutes === m
+                    ? "border-fg bg-fg text-bg"
+                    : "border-border-strong bg-surface",
+                )}
               >
-                {t("tm.breakOf", { count: breakMinutes(m) })}
-              </span>
-            </button>
-          ))}
-          <label className="flex min-w-[150px] flex-[1.3] flex-col justify-center gap-1 rounded-[14px] border border-dashed border-border-strong px-3 py-2 text-[11.5px] text-fg-muted">
-            {t("tm.custom", { count: timer.minutes })}
-            <input
-              type="range"
-              min={MIN_MINUTES}
-              max={MAX_MINUTES}
-              step={5}
-              value={timer.minutes}
-              disabled={busy}
-              onChange={(e) => setMinutes(Number(e.target.value))}
-              className="accent-accent disabled:opacity-60"
-            />
-          </label>
-        </div>
+                <span className="text-[15px] font-bold">{t("tm.minutes", { count: m })}</span>
+                <span
+                  className={cn(
+                    "text-[11px]",
+                    timer.minutes === m ? "text-bg/70" : "text-fg-subtle",
+                  )}
+                >
+                  {t("tm.breakOf", { count: breakMinutes(m) })}
+                </span>
+              </button>
+            ))}
+            <label className="flex min-w-[150px] flex-[1.3] flex-col justify-center gap-1 rounded-[14px] border border-dashed border-border-strong px-3 py-2 text-[11.5px] text-fg-muted">
+              {t("tm.custom", { count: timer.minutes })}
+              <input
+                type="range"
+                min={MIN_MINUTES}
+                max={MAX_MINUTES}
+                step={5}
+                value={timer.minutes}
+                disabled={busy}
+                onChange={(e) => setMinutes(Number(e.target.value))}
+                className="accent-accent disabled:opacity-60"
+              />
+            </label>
+          </div>
+        )}
 
         <div className="grid w-full gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-[12px] text-fg-muted">
@@ -363,9 +473,13 @@ export function TimerLens() {
                       />
                     </span>
                   </span>
-                  <span className="num w-9 flex-none text-right text-[11.5px] text-fg-subtle">
-                    {s.minutes}′
-                  </span>
+                  <EditableMinutes
+                    minutes={s.minutes}
+                    onSave={(m) => editSession(s.id, m)}
+                    label={t("tm.edit")}
+                    unit={t("tm.editMinutes")}
+                    save={t("tm.editSave")}
+                  />
                 </li>
               ))}
             </ul>
@@ -452,5 +566,127 @@ export function TimerLens() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** The stopwatch's break settings: on/off, how often, how long. */
+function StopwatchSettings({
+  settings,
+  onChange,
+  nextIn,
+}: {
+  settings: { auto: boolean; everyMin: number; restMin: number };
+  onChange: (patch: Partial<{ auto: boolean; everyMin: number; restMin: number }>) => void;
+  nextIn: number | null;
+}) {
+  const { t } = useI18n();
+  return (
+    <fieldset className="flex w-full flex-col gap-3 rounded-[14px] border border-dashed border-border-strong px-4 py-3 text-[12px] text-fg-muted">
+      <legend className="px-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+        {t("tm.sw.settings")}
+      </legend>
+      <label className="flex items-center gap-2 text-[13px] text-fg">
+        <input
+          type="checkbox"
+          checked={settings.auto}
+          onChange={(e) => onChange({ auto: e.target.checked })}
+          className="accent-accent"
+        />
+        {t("tm.sw.auto")}
+      </label>
+      {settings.auto && (
+        <>
+          <label className="flex flex-col gap-1">
+            {t("tm.sw.every", { count: settings.everyMin })}
+            <input
+              type="range"
+              min={EVERY_RANGE[0]}
+              max={EVERY_RANGE[1]}
+              step={5}
+              value={settings.everyMin}
+              onChange={(e) => onChange({ everyMin: Number(e.target.value) })}
+              className="accent-accent"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("tm.sw.restFor", { count: settings.restMin })}
+            <input
+              type="range"
+              min={REST_RANGE[0]}
+              max={REST_RANGE[1]}
+              step={1}
+              value={settings.restMin}
+              onChange={(e) => onChange({ restMin: Number(e.target.value) })}
+              className="accent-accent"
+            />
+          </label>
+          {nextIn !== null && (
+            <span className="num text-[11.5px] text-fg-subtle">
+              {t("tm.sw.nextBreak", { time: clockHms(nextIn) })}
+            </span>
+          )}
+        </>
+      )}
+      {!settings.auto && <span className="text-fg-subtle">{t("tm.sw.noBreak")}</span>}
+    </fieldset>
+  );
+}
+
+/** A recorded duration, which a click turns into a field to correct it. */
+function EditableMinutes({
+  minutes,
+  onSave,
+  label,
+  unit,
+  save,
+}: {
+  minutes: number;
+  onSave: (minutes: number) => void;
+  label: string;
+  unit: string;
+  save: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(String(minutes));
+  if (!editing)
+    return (
+      <button
+        type="button"
+        title={label}
+        aria-label={`${label} (${minutes}′)`}
+        onClick={() => {
+          setValue(String(minutes));
+          setEditing(true);
+        }}
+        className="num w-9 flex-none rounded-[6px] text-right text-[11.5px] text-fg-subtle hover:bg-sunk hover:text-fg"
+      >
+        {minutes}′
+      </button>
+    );
+  return (
+    <form
+      className="flex flex-none items-center gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const n = Number(value);
+        if (Number.isFinite(n) && n >= 1) onSave(n);
+        setEditing(false);
+      }}
+    >
+      <input
+        autoFocus
+        type="number"
+        min={1}
+        max={1440}
+        aria-label={unit}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
+        className="num h-7 w-14 rounded-[8px] border border-border-strong bg-surface px-1 text-right text-[11.5px]"
+      />
+      <button type="submit" className="text-[11px] font-semibold text-accent">
+        {save}
+      </button>
+    </form>
   );
 }

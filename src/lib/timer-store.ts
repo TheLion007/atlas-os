@@ -14,6 +14,27 @@ import {
   type FocusSession,
   type TimerState,
 } from "@/domain/timer";
+import {
+  applySettings,
+  beat,
+  checkReview,
+  cleanSettings,
+  DEFAULT_SETTINGS,
+  initialStopwatch,
+  keepGoing,
+  pause as swPause,
+  postponeBreak,
+  resume as swResume,
+  skipBreak,
+  start as swStart,
+  stop as swStop,
+  stopAt,
+  tick as swTick,
+  type StopwatchEvent,
+  type StopwatchResult,
+  type StopwatchSettings,
+  type StopwatchState,
+} from "@/domain/stopwatch";
 
 export const TIMER_KEY = "atlas-timer";
 const KEEP = 600;
@@ -28,8 +49,14 @@ const dayOf = (ms: number) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
+/** What a session is run with: the countdown timer, or the stopwatch that counts up. */
+export type SessionMode = "timer" | "stopwatch";
+
 interface TimerStore {
   timer: TimerState;
+  mode: SessionMode;
+  stopwatch: StopwatchState;
+  swSettings: StopwatchSettings;
   projectId: string | null;
   /** The task being worked on (its title), or null for free work. */
   task: string | null;
@@ -44,6 +71,36 @@ interface TimerStore {
   setMinutes: (minutes: number) => void;
   setProject: (projectId: string | null, task?: string | null) => void;
   setTask: (task: string | null) => void;
+
+  setMode: (mode: SessionMode) => void;
+  /** Start, pause or resume the stopwatch. */
+  swToggle: (now: number) => void;
+  /** Ends the stopwatch and records the real time worked. */
+  swFinish: (now: number) => StopwatchResult | null;
+  /** Ends it as of a moment the person gives (after a sleep, a restart, a forgotten stopwatch). */
+  swFinishAt: (at: number, now: number) => StopwatchResult | null;
+  /** Advances breaks and questions to `now`; says which break event happened, if any. */
+  swTick: (now: number) => StopwatchEvent;
+  swSkipBreak: (now: number) => void;
+  swPostpone: (now: number) => void;
+  swKeepGoing: (now: number) => void;
+  setSwSettings: (patch: Partial<StopwatchSettings>, now: number) => void;
+  /** Corrects the duration of a recorded session. */
+  editSession: (id: string, minutes: number) => void;
+}
+
+function recordWork(s: TimerStore, done: StopwatchResult | null): Partial<TimerStore> {
+  if (!done) return {};
+  const session: FocusSession = {
+    id: `${done.endedAt}`,
+    day: dayOf(done.endedAt),
+    from: hhmm(done.startedAt),
+    to: hhmm(done.endedAt),
+    projectId: s.projectId,
+    task: s.task,
+    minutes: done.minutes,
+  };
+  return { sessions: [...s.sessions, session].slice(-KEEP) };
 }
 
 function record(s: TimerStore, done: Completion): Partial<TimerStore> {
@@ -76,6 +133,9 @@ export const useTimer = create<TimerStore>()(
   persist(
     (set, get) => ({
       timer: initialTimer(25),
+      mode: "timer" as SessionMode,
+      stopwatch: initialStopwatch(),
+      swSettings: DEFAULT_SETTINGS,
       projectId: null,
       task: null,
       sessions: [],
@@ -100,6 +160,62 @@ export const useTimer = create<TimerStore>()(
       setMinutes: (minutes) => set((s) => ({ timer: setMinutes(s.timer, minutes) })),
       setProject: (projectId, task = null) => set({ projectId, task }),
       setTask: (task) => set({ task }),
+
+      setMode: (mode) => {
+        const { timer, stopwatch } = get();
+        if (timer.running || timer.mode === "break" || stopwatch.phase !== "idle") return;
+        set({ mode });
+      },
+      swToggle: (now) => {
+        const { stopwatch: w, swSettings } = get();
+        set({
+          stopwatch:
+            w.phase === "idle"
+              ? swStart(w, now, swSettings)
+              : w.phase === "working"
+                ? swPause(w, now)
+                : w.phase === "paused"
+                  ? swResume(w, now)
+                  : w,
+        });
+      },
+      swFinish: (now) => {
+        const r = swStop(get().stopwatch, now);
+        set((s) => ({ stopwatch: r.state, ...recordWork(s, r.done) }));
+        return r.done;
+      },
+      swFinishAt: (at, now) => {
+        const r = stopAt(get().stopwatch, at, now);
+        set((s) => ({ stopwatch: r.state, ...recordWork(s, r.done) }));
+        return r.done;
+      },
+      swTick: (now) => {
+        const { stopwatch, swSettings } = get();
+        if (stopwatch.phase === "idle") return null;
+        // Look first (a gap is judged against the last heartbeat), then advance, then beat.
+        const asked = checkReview(stopwatch, now);
+        const r = swTick(asked, now, swSettings);
+        const next = r.state.review ? r.state : beat(r.state, now);
+        if (next !== stopwatch) set({ stopwatch: next });
+        return r.event;
+      },
+      swSkipBreak: (now) =>
+        set((s) => ({ stopwatch: skipBreak(s.stopwatch, now, s.swSettings).state })),
+      swPostpone: (now) => set((s) => ({ stopwatch: postponeBreak(s.stopwatch, now).state })),
+      swKeepGoing: (now) => set((s) => ({ stopwatch: keepGoing(s.stopwatch, now) })),
+      setSwSettings: (patch, now) =>
+        set((s) => {
+          const swSettings = cleanSettings({ ...s.swSettings, ...patch });
+          return { swSettings, stopwatch: applySettings(s.stopwatch, now, swSettings) };
+        }),
+      editSession: (id, minutes) =>
+        set((s) => ({
+          sessions: s.sessions.map((x) =>
+            x.id === id
+              ? { ...x, minutes: Math.min(1440, Math.max(1, Math.round(minutes) || 1)) }
+              : x,
+          ),
+        })),
     }),
     {
       name: TIMER_KEY,
@@ -109,6 +225,9 @@ export const useTimer = create<TimerStore>()(
       skipHydration: true,
       partialize: (s) => ({
         timer: s.timer,
+        mode: s.mode,
+        stopwatch: s.stopwatch,
+        swSettings: s.swSettings,
         projectId: s.projectId,
         task: s.task,
         sessions: s.sessions,
