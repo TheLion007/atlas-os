@@ -26,6 +26,12 @@ function app(state: { phones: unknown[]; offer: unknown }) {
     ) => {
       calls.push({ method, path, init });
       if (path === "/api/phone") return json(200, { pc: { id: "pc-1", name: "PC" }, ...state });
+      if (path.startsWith("/api/phone/pair-code/"))
+        return init?.body?.includes("wrong")
+          ? json(403, { error: { code: "bad_proof", message: "The code does not match." } })
+          : init?.body?.includes("good")
+            ? json(201, { ok: true })
+            : json(200, { yb: "x" });
       if (path === "/api/phone/pair")
         return init?.body?.includes("used")
           ? json(404, {
@@ -159,6 +165,45 @@ describe("the phone server", () => {
     let last = 0;
     for (let i = 0; i < 125; i++) last = (await fetch(`${base}/phone/v1/hello`)).status;
     expect(last).toBe(429);
+  });
+});
+
+describe("pairing with the backup code", () => {
+  const post = (base: string, step: string, body: string) =>
+    fetch(`${base}/phone/v1/pair-code/${step}`, { method: "POST", body });
+
+  it("answers nothing without a code on screen", async () => {
+    const { base, a } = await started({ phones: [{}], offer: null });
+    expect((await post(base, "start", "{}")).status).toBe(404);
+    expect(a.calls.some((c) => c.path.startsWith("/api/phone/pair-code/"))).toBe(false);
+  });
+
+  it("forwards both rounds while a code is shown", async () => {
+    const { base, a } = await started({ phones: [], offer: { device: "d" } });
+    expect((await post(base, "start", "{}")).status).toBe(200);
+    expect((await post(base, "finish", '{"good":1}')).status).toBe(201);
+    expect(a.calls.map((c) => c.path)).toEqual(
+      expect.arrayContaining(["/api/phone/pair-code/start", "/api/phone/pair-code/finish"]),
+    );
+  });
+
+  it("pauses an address for a minute after 5 wrong tries, whatever it asks", async () => {
+    const { base } = await started({ phones: [], offer: { device: "d" } });
+    for (let i = 0; i < 5; i++)
+      expect((await post(base, "finish", '{"wrong":1}')).status, `try ${i + 1}`).toBe(403);
+    for (const step of ["start", "finish"]) {
+      const paused = await post(base, step, '{"good":1}');
+      expect(paused.status).toBe(429);
+      expect(((await paused.json()) as { error: { code: string } }).error.code).toBe("slow_down");
+    }
+  });
+
+  it("does not pause an address that gets it right in time", async () => {
+    const { base } = await started({ phones: [], offer: { device: "d" } });
+    for (let i = 0; i < 4; i++) await post(base, "finish", '{"wrong":1}');
+    expect((await post(base, "finish", '{"good":1}')).status).toBe(201);
+    for (let i = 0; i < 4; i++) await post(base, "finish", '{"wrong":1}');
+    expect((await post(base, "finish", '{"good":1}')).status).toBe(201);
   });
 });
 

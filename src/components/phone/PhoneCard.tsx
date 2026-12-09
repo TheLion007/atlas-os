@@ -93,8 +93,29 @@ export function PhoneCard() {
                 {t("phone.noNetwork")}
               </p>
             )}
+            <div className="flex flex-col gap-[2px]" data-testid="phone-code-block">
+              <span className="text-[12px] text-fg-subtle">{t("phone.codeLabel")}</span>
+              <span
+                data-testid="phone-code"
+                className="num text-[24px] font-semibold tracking-[0.18em] select-all"
+              >
+                {offer.code}
+              </span>
+              <span className="text-[12px] text-fg-subtle">{t("phone.codeHint")}</span>
+            </div>
             <p className="text-[12px] text-fg-subtle">{t("phone.secret")}</p>
-            <div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={plainButton}
+                disabled={busy}
+                onClick={() => {
+                  playSound("click");
+                  void act(newOffer);
+                }}
+              >
+                {t("phone.regenerate")}
+              </button>
               <button
                 type="button"
                 className={plainButton}

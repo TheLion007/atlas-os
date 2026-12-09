@@ -55,12 +55,65 @@ POST /phone/v1/pair            (the phone server of step P3, on the local networ
 
 201 { "pc": { "id", "name" }, "phone": { "id", "name", "pairedAt", "lastSeenAt" } }
 404 unknown_code   no such code (already used, cancelled, replaced, or never shown)
-410 expired_code   the 5 minutes are over
+410 expired_code   the 5 minutes are over (for 10 minutes, and only to a request that carries this offer's `device`)
 403 bad_proof      the proof does not match: the key is wrong
 400 validation     missing name, bad nonce…
 ```
 
 The name is cleaned before it is stored and shown: one line, trimmed, at most 60 characters.
+
+## Backup code (Atlas OS 1.4.0)
+
+When the camera cannot scan the QR code, the phone can pair by hand with the **address of the PC**
+and an **8-character backup code**, both shown in Settings › Phone next to the QR code.
+
+- **Alphabet:** `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (31 characters: no 0, O, 1, I or L), made with
+  Node's cryptographic generator; about 40 bits. Shown as `7K4M-9QX2`; case, spaces and the dash
+  do not matter, a character outside the alphabet makes the code invalid (`normalizePhoneCode`,
+  [`src/domain/phone-code.ts`](../src/domain/phone-code.ts)).
+- **Same offer as the QR code:** valid 5 minutes, one phone, one active at a time ("New code"
+  replaces both; Cancel hides both).
+- **5 wrong tries burn it:** the 5th wrong proof deletes the offer (QR code included) and answers
+  `429 too_many`. Wrong tries from every address count together.
+- **One minute pause per address:** the phone server answers `429 slow_down` for 60 seconds to an
+  address that got 5 wrong proofs, whatever it asks.
+- **The code and the key never cross the network.** Phone and PC run **CPace**
+  ([draft-irtf-cfrg-cpace](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/), suite
+  CPACE-RISTRETTO255-SHA512, initiator/responder) with the code as the password. Someone listening
+  to the Wi-Fi sees two group elements and cannot test a guess offline: every guess needs an answer
+  from the PC, and the PC allows 5. Implementation:
+  [`src/server/phone/cpace.ts`](../src/server/phone/cpace.ts), over `@noble/curves` and
+  `@noble/hashes`, checked against the draft's test vectors (appendix B.3).
+
+```
+POST /phone/v1/pair-code/start    → /api/phone/pair-code/start
+{ "sid": "<16 random bytes, base64url>", "ya": "<32 bytes: the phone's CPace message>" }
+200 { "yb": "<32 bytes: the PC's CPace message>" }
+
+POST /phone/v1/pair-code/finish   → /api/phone/pair-code/finish
+{ "sid", "ya", "confirm": "<base64url HMAC>", "name": "Pixel 8" }
+201 { "pc": { "id", "name" }, "device": "<id>", "confirm": "<the PC's HMAC>", "phone": { … } }
+404 unknown_code   no code on screen (used, cancelled, replaced or burned)
+410 expired_code   the 5 minutes are over. Given for 10 minutes, and only to a request that proves it
+                   knows the code (in /finish); round 1 and any other request get what they get with no
+                   code at all (404 unknown_code). After 10 minutes: 404.
+403 bad_proof      the typed code is wrong (counts as a try)
+429 too_many       the 5th wrong try: the code is burned      429 slow_down  this address is paused
+```
+
+```
+CI      = lv_cat("atlas-phone/1 initiator", "atlas-phone/1 responder")      PRS = the 8 characters
+g       = CPace generator(PRS, CI, sid)           ya = random scalar, Ya = ya·g, Yb = yb·g (no AD)
+ISK     = CPace session key (initiator/responder, no associated data)
+confirm = HMAC-SHA256(HKDF-SHA256(ISK, "", "atlas-phone/1 code confirm", 32), "atlas-pair-code/1|" + who + "|" + sid)
+          with who = "phone" (sent in /finish) or "pc" (in the answer)
+key     = HKDF-SHA256(ISK, salt = "", info = "atlas-phone/1 code device key", 32 bytes)
+```
+
+The PC's secret scalar is derived from a random secret stored with the pending code, the session
+and the phone's message, so no state is kept in memory between the two requests. The phone checks
+the PC's `confirm` too, so something answering in its place is detected. From then on the phone
+is paired exactly like one that scanned the QR code, with `key` as its key and `device` as its id.
 
 ## The phone server (step P3)
 
@@ -79,6 +132,7 @@ a wrong signature, a pairing attempt with no code on screen) gets the very same 
 ```
 GET  /phone/v1/hello    → GET  /api/phone/hello    signed "hello" → { "format": "atlas-phone-server/1", "pc": { "id" } }
 POST /phone/v1/pair     → POST /api/phone/pair     only while a QR code is shown (see "Proving the scan")
+POST /phone/v1/pair-code/start|finish → /api/phone/pair-code/…   only while a code is shown (see "Backup code")
 GET  /phone/v1/bundle   → GET  /api/phone/bundle   signed "get" (see below)
 ```
 
