@@ -3,14 +3,21 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
-## 1.3.1 — 2026-12-09 — Backup code to pair a phone / Code de secours pour appairer un téléphone
+## 1.4.0 — 2026-12-09 — Stopwatch, backup code to pair a phone / Chronomètre, code de secours pour appairer un téléphone
 
 ### English
 
 #### Before you update: make a backup
 
-This version **changes the database** (a small migration, applied automatically the first time 1.3.1
+This version **changes the database** (a small migration, applied automatically the first time 1.4.0
 opens your data). Before updating, open **Settings › My data › Export my data** and keep the `.atlasbackup` file.
+
+#### Stopwatch
+
+- **Stopwatch.** The Timer screen now has a second mode next to the focus timer (which is unchanged, with its mandatory break): a stopwatch that counts up with no limit, to log your real hours. Choose "Stopwatch" before you start.
+  - It attaches to a project and, if you like, a task, and records the real time when you stop it (in the project's tracking and the monthly review). You can edit a recorded duration by clicking it.
+  - **Automatic breaks**, on by default: after 60 min of work (adjustable) counting stops for a 10 min break (adjustable). Pip, a notification and a countdown announce it. Skip the break, postpone it by 10 min, or turn automatic breaks off. Break time is never counted as work. When the break is over, the stopwatch waits for you to press Resume.
+  - The time comes from timestamps, so it stays right if you close the window or the PC sleeps. After 8 hours, or if the app was closed or the PC asleep while it counted, Atlas OS asks when you really stopped instead of recording false time.
 
 #### Pair a phone without the camera
 
@@ -20,11 +27,22 @@ opens your data). Before updating, open **Settings › My data › Export my dat
 - **5 wrong tries block the code** (the QR code too): show a new one. The PC also pauses the address that failed for one minute.
 - A phone that types a code that has just expired is now told so (for 10 minutes), instead of "not found". Only a phone that knows the code is told; anyone else gets the same answer as when there is no code.
 
+#### Phone app (preview)
+
+- The Atlas OS phone app (Android, **preview**) is published separately, as its own download. **Today it only pairs with your PC** (QR code or backup code); it does not show your plan yet. The plan arrives in a later version of the app. Pairing needs Atlas OS 1.4.0 for the backup code (the QR code works from 1.3.0).
+
 ### Français
 
 #### Avant de mettre à jour : fais une sauvegarde
 
-Cette version **modifie la base de données** (une petite migration, appliquée automatiquement la première fois que la 1.3.1 ouvre tes données). Avant de mettre à jour, ouvre **Paramètres › Mes données › Exporter mes données** et garde le fichier `.atlasbackup`.
+Cette version **modifie la base de données** (une petite migration, appliquée automatiquement la première fois que la 1.4.0 ouvre tes données). Avant de mettre à jour, ouvre **Paramètres › Mes données › Exporter mes données** et garde le fichier `.atlasbackup`.
+
+#### Chronomètre
+
+- **Chronomètre.** L’écran Minuteur a un second mode à côté du minuteur de concentration (inchangé, avec sa pause obligatoire) : un chronomètre qui compte vers le haut, sans limite, pour relever tes vraies heures. Choisis « Chronomètre » avant de démarrer.
+  - Il se rattache à un projet et, si tu veux, à une tâche, et enregistre le temps réel à l’arrêt (dans le suivi du projet et le bilan mensuel). Un clic sur une durée enregistrée permet de la modifier.
+  - **Pauses automatiques**, activées par défaut : après 60 min de travail (réglable) le chronomètre s’arrête de compter pour une pause de 10 min (réglable). Pip, une notification et un compte à rebours l’annoncent. Tu peux passer la pause, la reporter de 10 min ou désactiver les pauses automatiques. Le temps de pause n’est jamais compté comme travail. Quand la pause est finie, le chronomètre attend que tu appuies sur Reprendre.
+  - Le temps est calculé à partir d’horodatages : il reste juste si tu fermes la fenêtre ou si le PC se met en veille. Après 8 heures, ou si l’appli était fermée ou le PC en veille pendant le comptage, Atlas OS te demande quand tu t’es vraiment arrêté·e au lieu d’enregistrer du temps faux.
 
 #### Appairer un téléphone sans appareil photo
 
@@ -33,6 +51,10 @@ Cette version **modifie la base de données** (une petite migration, appliquée 
 - **Le code et la clé du téléphone ne passent jamais par ton Wi-Fi.** Le téléphone et le PC utilisent un échange de clé à mot de passe (CPace) : quelqu’un qui écoute ton réseau ne peut pas essayer des codes hors ligne.
 - **5 essais ratés bloquent le code** (le QR code aussi) : affiche-en un nouveau. Le PC met aussi l’adresse fautive en pause pendant une minute.
 - Un téléphone qui tape un code qui vient d’expirer est désormais prévenu (pendant 10 minutes), au lieu de « introuvable ». Seul un téléphone qui connaît le code est prévenu ; les autres reçoivent la même réponse que s’il n’y avait aucun code.
+
+#### Appli téléphone (préversion)
+
+- L’appli téléphone d’Atlas OS (Android, **préversion**) est publiée à part, comme un téléchargement distinct. **Aujourd’hui elle sait seulement s’appairer à ton PC** (QR code ou code de secours) ; elle n’affiche pas encore ton planning. Le planning arrive avec une prochaine version de l’appli. Le code de secours demande Atlas OS 1.4.0 (le QR code marche dès la 1.3.0).
 
 ## 1.3.0 — 2026-12-09 — Smart planning, calendar export, padlock / Planification intelligente, export agenda, cadenas
 

@@ -1,4 +1,4 @@
--- Atlas OS 1.3.1 — the backup code for pairing a phone by hand (see docs/PHONE-PAIRING.md).
+-- Atlas OS 1.4.0 — the backup code for pairing a phone by hand (see docs/PHONE-PAIRING.md).
 --
 -- A pending phone row now also carries the 8-character backup code shown next to the QR code,
 -- a random server-side secret used in the key exchange (CPace), and the number of wrong tries.

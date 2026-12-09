@@ -62,7 +62,7 @@ POST /phone/v1/pair            (the phone server of step P3, on the local networ
 
 The name is cleaned before it is stored and shown: one line, trimmed, at most 60 characters.
 
-## Backup code (Atlas OS 1.3.1)
+## Backup code (Atlas OS 1.4.0)
 
 When the camera cannot scan the QR code, the phone can pair by hand with the **address of the PC**
 and an **8-character backup code**, both shown in Settings › Phone next to the QR code.
