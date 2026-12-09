@@ -14,7 +14,7 @@ export interface PhoneStatus {
   phones: PairedPhone[];
   addresses: string[];
   port: number;
-  offer: { device: string; uri: string; expiresAt: string } | null;
+  offer: { device: string; uri: string; expiresAt: string; code: string } | null;
 }
 
 async function call<T>(path: string, method = "GET"): Promise<T> {

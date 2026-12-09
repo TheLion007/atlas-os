@@ -24,13 +24,14 @@ const uri = (hosts: string[]) =>
 function server(opts: { hosts?: string[]; ttlMs?: number } = {}) {
   const state = {
     phones: [] as { id: string; name: string; pairedAt: string; lastSeenAt: string | null }[],
-    offer: null as null | { device: string; uri: string; expiresAt: string },
+    offer: null as null | { device: string; uri: string; expiresAt: string; code: string },
   };
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (path === "/api/phone/offer" && method === "POST") {
       state.offer = {
         device: "aB3_dE5-fG7hI9jK1lM3",
+        code: "7K4M-9QX2",
         uri: uri(opts.hosts ?? ["192.168.1.20"]),
         expiresAt: new Date(Date.now() + (opts.ttlMs ?? 300_000)).toISOString(),
       };
@@ -102,6 +103,19 @@ describe("Settings › Phone", () => {
     await waitFor(() =>
       expect(screen.queryByRole("img", { name: "QR code d’appairage" })).toBeNull(),
     );
+  });
+
+  it("shows the backup code next to the QR code, with a button for a new one", async () => {
+    const user = userEvent.setup();
+    const state = server();
+    mount();
+    await user.click(await screen.findByRole("button", { name: "Appairer un téléphone" }));
+    expect((await screen.findByTestId("phone-code")).textContent).toBe("7K4M-9QX2");
+    expect(screen.getByText("Code de secours")).toBeTruthy();
+    state.offer = null;
+    await user.click(screen.getByRole("button", { name: "Nouveau code" }));
+    await waitFor(() => expect(state.offer).not.toBeNull());
+    expect((await screen.findByTestId("phone-code")).textContent).toBe("7K4M-9QX2");
   });
 
   it("warns when the PC is on no local network", async () => {

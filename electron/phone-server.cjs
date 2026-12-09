@@ -8,6 +8,7 @@
  *
  *   GET  /phone/v1/hello    → GET  /api/phone/hello    (signed by a paired phone: "is this my PC?")
  *   POST /phone/v1/pair     → POST /api/phone/pair     (only while a QR code is on screen)
+ *   POST /phone/v1/pair-code/start | finish → /api/phone/pair-code/…  (the backup code, same rule)
  *   GET  /phone/v1/bundle   → GET  /api/phone/bundle   (signed by a paired phone; sealed answer)
  *
  * It answers only paired phones (and, during the 5 minutes a QR code is shown, the phone pairing
@@ -28,6 +29,11 @@ const PHONE_PORT = 47613;
 const MAX_BODY = 4 * 1024;
 const RATE_PER_MIN = 120;
 const POLL_MS = 5_000;
+// Backup-code pairing: an address that got 5 wrong tries is paused for a minute (the code itself
+// is burned by the app after 5 wrong tries, whoever they come from).
+const MAX_FAILS = 5;
+const PAUSE_MS = 60_000;
+const FAIL_MEMORY_MS = 10 * 60_000;
 
 function isAllowedPeer(address) {
   const ip = String(address || "").replace(/^::ffff:/, "");
@@ -81,6 +87,7 @@ function createPhoneServer(opts) {
   const log = opts.log ?? (() => {});
   const plannerQuery = opts.plannerQuery ?? (() => "");
   const hits = new Map();
+  const fails = new Map();
   let offerShown = false;
   let server = null;
   let timer = null;
@@ -94,6 +101,24 @@ function createPhoneServer(opts) {
     }
     h.count += 1;
     return h.count > RATE_PER_MIN;
+  }
+
+  function paused(ip) {
+    const f = fails.get(ip);
+    if (!f) return false;
+    const now = Date.now();
+    if (f.until > now) return true;
+    if (f.until || f.last + FAIL_MEMORY_MS < now) fails.delete(ip);
+    return false;
+  }
+
+  function noteFailure(ip) {
+    const now = Date.now();
+    const f = fails.get(ip) ?? { count: 0, until: 0, last: now };
+    f.count += 1;
+    f.last = now;
+    if (f.count >= MAX_FAILS) f.until = now + PAUSE_MS;
+    fails.set(ip, f);
   }
 
   async function handle(req, res) {
@@ -117,6 +142,26 @@ function createPhoneServer(opts) {
           body,
         });
         // The phone holding the code on screen gets the precise reason (expired, already used…).
+        return relay(res, r, { exact404: true });
+      }
+      if (
+        req.method === "POST" &&
+        (url.pathname === "/phone/v1/pair-code/start" ||
+          url.pathname === "/phone/v1/pair-code/finish")
+      ) {
+        // The backup code, two requests (CPace). Like /pair: nothing without a code on screen.
+        if (!offerShown) await refresh();
+        if (!offerShown) return send(res, 404, NOT_FOUND);
+        if (paused(String(peer))) return send(res, 429, { error: { code: "slow_down" } });
+        const body = await readBody(req);
+        const r = await opts.forward("POST", url.pathname.replace("/phone/v1/", "/api/phone/"), {
+          headers: { "content-type": "application/json" },
+          body,
+        });
+        if (url.pathname.endsWith("/finish")) {
+          if (r.status === 403 || r.status === 429) noteFailure(String(peer));
+          else if (r.status === 201) fails.delete(String(peer));
+        }
         return relay(res, r, { exact404: true });
       }
       if (req.method === "GET" && url.pathname === "/phone/v1/bundle") {
@@ -188,8 +233,9 @@ function createPhoneServer(opts) {
       const r = await opts.forward("GET", "/api/phone");
       if (r.status !== 200) return;
       const s = JSON.parse(r.text);
-      offerShown = !!s.offer;
-      if (s.phones.length > 0 || s.offer) await listen();
+      // A code that just expired still counts: the phone is told so, not "not found".
+      offerShown = !!s.offer || !!s.expired;
+      if (s.phones.length > 0 || offerShown) await listen();
       else await close();
     } catch (e) {
       log(`phone server: status check failed (${e && e.message ? e.message : e})`);

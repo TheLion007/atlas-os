@@ -13,6 +13,10 @@ export const phone = area(
     "phone.scanHint": "Phone and PC must be on the same Wi-Fi. The code works for one phone only.",
     "phone.left": "Valid for {time} more",
     "phone.secret": "This code holds a secret key: do not share it, not even as a screenshot.",
+    "phone.codeLabel": "Backup code",
+    "phone.codeHint":
+      "No camera? In the phone app choose “Enter the code by hand”, then type this code and this PC's address (below). 5 wrong tries block the code.",
+    "phone.regenerate": "New code",
     "phone.noNetwork":
       "This PC is not on a local network: a phone will not be able to reach it. Connect to your Wi-Fi.",
     "phone.qrLabel": "Pairing QR code",
@@ -48,6 +52,10 @@ export const phone = area(
     "phone.left": "Valable encore {time}",
     "phone.secret":
       "Ce code contient une clé secrète : ne le partage pas, pas même en capture d’écran.",
+    "phone.codeLabel": "Code de secours",
+    "phone.codeHint":
+      "Pas d’appareil photo ? Dans l’appli du téléphone, choisis « Saisir le code à la main », puis tape ce code et l’adresse de ce PC (plus bas). 5 essais ratés bloquent le code.",
+    "phone.regenerate": "Nouveau code",
     "phone.noNetwork":
       "Ce PC n’est relié à aucun réseau local : le téléphone ne pourra pas le joindre. Connecte-toi à ton Wi-Fi.",
     "phone.qrLabel": "QR code d’appairage",
