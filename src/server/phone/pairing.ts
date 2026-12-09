@@ -249,15 +249,17 @@ const decode = (s: unknown, bytes: number, what: string): Uint8Array => {
   return new Uint8Array(b);
 };
 
-/** The one pending code that can still be tried, or the reason it cannot. */
-async function activeCode(tx: Db, now: Date): Promise<DeviceRow> {
+/**
+ * The one pending code, with whether it ran out of time. An expired code is NOT reported here: the
+ * answer "expired" is a fact about this PC's recent code, so it is only given to a request that
+ * proves it knows that code (see codeFinish). Any other request is treated as if there were none.
+ */
+async function activeCode(tx: Db, now: Date): Promise<{ row: DeviceRow; expired: boolean }> {
   const [row] = await tx.query<DeviceRow>(
     "select * from public.phone_devices where status = 'pending' and code is not null",
   );
   if (!row) throw new ApiError(404, "unknown_code", "There is no backup code on screen.");
-  if (Date.parse(iso(row.expires_at)) <= now.getTime())
-    throw new ApiError(410, "expired_code", "This code has expired.");
-  return row;
+  return { row, expired: Date.parse(iso(row.expires_at)) <= now.getTime() };
 }
 
 /** The PC's secret scalar for this exchange: fixed by the stored secret, the session and the phone's message. */
@@ -284,7 +286,8 @@ export async function codeStart(
   const sid = decode(input.sid, SID_BYTES, "session");
   const ya = decode(input.ya, 32, "message");
   return asOwner(db, owner, async (tx) => {
-    const row = await activeCode(tx, now);
+    // Same answer for a live and an expired code: nothing is revealed before the proof.
+    const { row } = await activeCode(tx, now);
     const yb = publicShare(generator(prsOf(row), CI, sid), responderSecret(row, sid, ya));
     return { yb: Buffer.from(yb).toString("base64url") };
   });
@@ -320,7 +323,7 @@ export async function codeFinish(
   const theirs = decode(input.confirm, 32, "confirmation");
 
   const outcome = await asOwner<CodeOutcome>(db, owner, async (tx) => {
-    const row = await activeCode(tx, now);
+    const { row, expired } = await activeCode(tx, now);
     const secret = responderSecret(row, sid, ya);
     const yb = publicShare(generator(prsOf(row), CI, sid), secret);
     let isk: Uint8Array | null = null;
@@ -329,7 +332,16 @@ export async function codeFinish(
     } catch {
       isk = null; // not a valid message: counts as a wrong try like any other
     }
-    if (!isk || !same(confirmation(isk, "phone", sid), theirs)) {
+    const proven = isk !== null && same(confirmation(isk, "phone", sid), theirs);
+    if (expired) {
+      // Only someone who knows this code is told it expired; everyone else gets the plain "none".
+      throw new ApiError(
+        proven ? 410 : 404,
+        proven ? "expired_code" : "unknown_code",
+        proven ? "This code has expired." : "There is no backup code on screen.",
+      );
+    }
+    if (!isk || !proven) {
       const [u] = await tx.query<{ attempts: number }>(
         "update public.phone_devices set attempts = attempts + 1 where id = $1 and status = 'pending' returning attempts",
         [row.id],

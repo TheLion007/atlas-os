@@ -165,11 +165,22 @@ describe.skipIf(!present)("the phone app against Atlas OS's real phone server", 
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("says the code has expired", async () => {
+  it("says the code has expired, to a phone that knows it and to nobody else", async () => {
     const st = await setup({ past: true });
     expect(st.offer).toBeNull(); // nothing on screen any more…
-    const r = await pairWithCode({ address: address(), code: "7K4M-9QX2" }, deps());
-    expect(r).toEqual({ ok: false, error: "expired_code" }); // …but the phone is told why
+    const code = st.made.code;
+    expect(await pairWithCode({ address: address(), code }, deps())).toEqual({
+      ok: false,
+      error: "expired_code",
+    });
+    // …but a phone that does not know the code learns nothing: same answer as with no code at all.
+    expect(await pairWithCode({ address: address(), code: otherCode(code) }, deps())).toEqual({
+      ok: false,
+      error: "unknown_code",
+    });
+    const probe = await fetch(`${base}/phone/v1/pair-code/finish`, { method: "POST", body: "{}" });
+    expect(probe.status).toBe(400); // malformed, and certainly not "expired"
+    expect(await probe.text()).not.toContain("expired");
   });
 
   it("says the code was already used", async () => {

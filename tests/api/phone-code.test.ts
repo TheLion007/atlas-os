@@ -16,7 +16,7 @@ import {
   sessionKey,
   sharedPoint,
 } from "@/server/phone/cpace";
-import { codeFinish, codeStart, createOffer } from "@/server/phone/pairing";
+import { createOffer } from "@/server/phone/pairing";
 import { call, createApiHarness, type ApiHarness } from "../support/pglite-db";
 
 /**
@@ -70,6 +70,11 @@ async function phone(user: string, typed: string, name = "Pixel 8") {
   });
   return { start, finish, key: deviceKeyFrom(isk), isk, sid };
 }
+
+const otherCodeOf = (code: string) => {
+  const c = code.replace("-", "");
+  return (c.startsWith("2") ? "3" : "2") + c.slice(1);
+};
 
 const storedKey = async (device: string) =>
   (
@@ -151,27 +156,29 @@ describe("pairing with the backup code", () => {
     expect((await phone(user, wrong)).finish!.status).toBe(429);
   });
 
-  it("refuses an expired code", async () => {
+  it("says 'expired' only to a request that proves it knows the expired code", async () => {
     const user = h.newUser();
     const past = new Date(Date.now() - PAIRING_TTL_MS - 1_000);
-    await createOffer(h.db, user, { now: past, hosts: [] });
-    const sid = randomBytes(16);
-    const ya = publicShare(
-      generator(new TextEncoder().encode("AAAAAAAA"), CI, sid),
-      randomBytes(64),
-    );
-    await expect(codeStart(h.db, user, { sid: b64(sid), ya: b64(ya) })).rejects.toMatchObject({
-      code: "expired_code",
-      status: 410,
+    const o = await createOffer(h.db, user, { now: past, hosts: [] });
+    // The right code: the precise answer.
+    const right = await phone(user, o.code);
+    expect(right.start.status).toBe(200); // round 1 says nothing about the expiry
+    expect(right.finish!.status).toBe(410);
+    expect(right.finish!.body.error.code).toBe("expired_code");
+    // A wrong code, junk, or a bare probe: the same plain "no code" as when there is none.
+    const wrong = await phone(user, otherCodeOf(o.code));
+    expect(wrong.start.status).toBe(200);
+    expect(wrong.finish!.status).toBe(404);
+    expect(wrong.finish!.body.error.code).toBe("unknown_code");
+    const sid = b64(randomBytes(16));
+    const junk = await call(finishRoute.POST, "POST", "/api/phone/pair-code/finish", {
+      user,
+      body: { sid, ya: b64(randomBytes(32)), confirm: b64(randomBytes(32)), name: "P" },
     });
-    await expect(
-      codeFinish(h.db, user, {
-        sid: b64(sid),
-        ya: b64(ya),
-        confirm: b64(randomBytes(32)),
-        name: "P",
-      }),
-    ).rejects.toMatchObject({ code: "expired_code" });
+    expect(junk.status).toBe(404);
+    for (const r of [wrong.start, junk]) expect(JSON.stringify(r.body)).not.toMatch(/expired/);
+    // Wrong tries on an expired code are not counted, and nothing was paired.
+    expect((await status(user)).phones).toEqual([]);
   });
 
   it("refuses without a code on screen, and a used QR code leaves no backup code", async () => {

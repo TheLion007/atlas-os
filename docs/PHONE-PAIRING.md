@@ -55,7 +55,7 @@ POST /phone/v1/pair            (the phone server of step P3, on the local networ
 
 201 { "pc": { "id", "name" }, "phone": { "id", "name", "pairedAt", "lastSeenAt" } }
 404 unknown_code   no such code (already used, cancelled, replaced, or never shown)
-410 expired_code   the 5 minutes are over (the phone server still says so for 10 minutes)
+410 expired_code   the 5 minutes are over (for 10 minutes, and only to a request that carries this offer's `device`)
 403 bad_proof      the proof does not match: the key is wrong
 400 validation     missing name, bad nonce…
 ```
@@ -94,7 +94,9 @@ POST /phone/v1/pair-code/finish   → /api/phone/pair-code/finish
 { "sid", "ya", "confirm": "<base64url HMAC>", "name": "Pixel 8" }
 201 { "pc": { "id", "name" }, "device": "<id>", "confirm": "<the PC's HMAC>", "phone": { … } }
 404 unknown_code   no code on screen (used, cancelled, replaced or burned)
-410 expired_code   the 5 minutes are over (for 10 minutes after; then 404)
+410 expired_code   the 5 minutes are over. Given for 10 minutes, and only to a request that proves it
+                   knows the code (in /finish); round 1 and any other request get what they get with no
+                   code at all (404 unknown_code). After 10 minutes: 404.
 403 bad_proof      the typed code is wrong (counts as a try)
 429 too_many       the 5th wrong try: the code is burned      429 slow_down  this address is paused
 ```
