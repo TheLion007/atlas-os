@@ -17,6 +17,8 @@ export interface ExportablePlan {
   projectTitles: Map<string, string>;
   /** Every day of the plan with its capacity (0 on a day off); `minutes` counts all planned work. */
   days: { day: string; capacity: number; minutes: number }[];
+  /** Work that does not fit within the horizon, with what is left of it. */
+  unscheduled: { taskId: string; title: string; projectId: string | null; minutesLeft: number }[];
   /** How many objects were held back by a padlock (shown to the owner, never exported). */
   withheld: number;
 }
@@ -47,5 +49,13 @@ export function exportablePlan(
       .map((n) => [n.id, n.title]),
   );
   const days = plan.days.map((d) => ({ day: d.day, capacity: d.capacity, minutes: d.minutes }));
-  return { blocks, items, projectTitles, days, withheld: hide.size };
+  const unscheduled = plan.unscheduled
+    .filter((u) => !hide.has(u.task.id) && (u.task.projectId === null || !hide.has(u.task.projectId)))
+    .map((u) => ({
+      taskId: u.task.id,
+      title: u.task.title,
+      projectId: u.task.projectId,
+      minutesLeft: u.minutesLeft,
+    }));
+  return { blocks, items, projectTitles, days, unscheduled, withheld: hide.size };
 }
