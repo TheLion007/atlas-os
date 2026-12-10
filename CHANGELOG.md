@@ -3,7 +3,7 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
-## Unreleased / Non publié
+## 1.4.2 — 2026-12-10 — The planning in every Calendar view / Le planning dans toutes les vues du Calendrier
 
 ### English
 
@@ -23,6 +23,11 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
 - **Phone sync works in the installed app.** The phone could pair, but every sync failed: the desktop
   app's encryption engine does not have the cipher the plan is sealed with (it was only tested outside
   the app). Nothing to do on the phone, and no need to pair again.
+
+#### Security
+
+- Third-party packages with known flaws updated (`tar`, `cross-spawn`, `undici`, `minimatch`). They are
+  build and test tools: none is part of the installed app.
 
 ### Français
 
@@ -44,6 +49,11 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
   synchro échouait : le moteur de chiffrement de l’appli de bureau n’a pas l’algorithme qui scelle le
   planning (il n’avait été testé qu’en dehors de l’appli). Rien à faire sur le téléphone, pas besoin de
   l’appairer à nouveau.
+
+#### Sécurité
+
+- Paquets tiers ayant des failles connues mis à jour (`tar`, `cross-spawn`, `undici`, `minimatch`). Ce
+  sont des outils de construction et de test : aucun n’est dans l’application installée.
 
 ## 1.4.1 — 2026-12-10 — A planning request points to the Calendar / Une demande de planning renvoie vers le Calendrier
 
