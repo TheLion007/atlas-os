@@ -52,7 +52,14 @@ export function CalendarLens() {
   const pushToast = useUi((s) => s.pushToast);
   const react = useFeedback((s) => s.react);
   const today = source?.today() ?? new Date().toISOString().slice(0, 10);
-  const [view, setView] = useState<LensView>(params.get("view") === "plan" ? "plan" : "month");
+  const asked = params.get("view") === "plan";
+  const [view, setView] = useState<LensView>(asked ? "plan" : "month");
+  // The link to the Planning view also works while the Calendar is already on screen.
+  const [wasAsked, setWasAsked] = useState(asked);
+  if (asked !== wasAsked) {
+    setWasAsked(asked);
+    if (asked) setView("plan");
+  }
   const settings = usePlannerStore((s) => s.settings);
   const [anchor, setAnchor] = useState<string | null>(null);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -295,6 +302,12 @@ export function CalendarLens() {
                 onClick={() => {
                   playSound("click");
                   setView(v);
+                  // Leaving Planning also leaves its link, so that link can bring it back.
+                  if (v !== "plan" && asked) {
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete("view");
+                    window.history.replaceState(null, "", url);
+                  }
                 }}
                 className={cn(
                   "rounded-[8px] px-3 py-[5px] text-[12.5px] font-semibold transition-colors duration-200",

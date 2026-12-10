@@ -120,6 +120,9 @@ export const shell = area(
     "assistant.added": "{count} tasks created and sorted",
     "assistant.createdBy": "Created by the assistant.",
     "assistant.sorted": "There, all sorted!",
+    "assistant.planRedirect":
+      "Your schedule is already worked out in Calendar › Planning from your project priorities: adjust it with the project order, each task’s effort and deadline, and your work per day.",
+    "assistant.openCalendar": "Open the Calendar",
     "assistant.emptyPage": "Hmm, the page is empty…",
     "assistant.nothingToSort": "Nothing to sort: write a few ideas first",
     "assistant.askWeek": "Sum up my week",
@@ -268,6 +271,9 @@ export const shell = area(
     "assistant.added": "{count} tâches créées et classées",
     "assistant.createdBy": "Créé par l’assistant.",
     "assistant.sorted": "Voilà, tout est rangé !",
+    "assistant.planRedirect":
+      "Ton planning est déjà calculé dans Calendrier › Planning selon la priorité de tes projets : règle-le avec l’ordre des projets, l’effort et l’échéance de chaque tâche, et ta charge de travail par jour.",
+    "assistant.openCalendar": "Ouvrir le Calendrier",
     "assistant.emptyPage": "Hmm, la page est vide…",
     "assistant.nothingToSort": "Rien à organiser : écris d’abord quelques idées",
     "assistant.askWeek": "Résume ma semaine",
