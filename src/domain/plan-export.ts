@@ -50,7 +50,9 @@ export function exportablePlan(
   );
   const days = plan.days.map((d) => ({ day: d.day, capacity: d.capacity, minutes: d.minutes }));
   const unscheduled = plan.unscheduled
-    .filter((u) => !hide.has(u.task.id) && (u.task.projectId === null || !hide.has(u.task.projectId)))
+    .filter(
+      (u) => !hide.has(u.task.id) && (u.task.projectId === null || !hide.has(u.task.projectId)),
+    )
     .map((u) => ({
       taskId: u.task.id,
       title: u.task.title,
