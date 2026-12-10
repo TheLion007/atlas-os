@@ -121,6 +121,23 @@ données, donc un deuxième PC a la même apparence.
 
 **Limites connues.** La synchro cloud n'a pas été testée avec un vrai service (seulement des dossiers ordinaires). Le journal d'activité et les préférences ne sont pas fusionnés en mode Fusionner. Après un arrêt brutal le verrou reste actif jusqu'à 2 minutes. Tout reste 100 % local : aucun compte, aucun serveur.
 
+## Téléphone : fermer la fenêtre (veille légère)
+
+Tant qu’au moins un téléphone est appairé, fermer la fenêtre ne quitte pas : Atlas OS laisse une
+petite icône près de l’horloge pour que le téléphone puisse encore se synchroniser. Avant cela, il
+prépare la copie chiffrée du planning de chaque téléphone, **arrête la base de données et libère le
+verrou du dossier de données**, exactement comme s’il quittait. Seul le petit serveur du téléphone
+reste.
+
+- Le planning n’est **pas recalculé** en veille : une tâche non faite n’est replacée qu’à la
+  prochaine ouverture d’Atlas OS. La copie couvre 28 jours.
+- La copie préparée reste en mémoire seulement. Si le dossier de données est ouvert ailleurs (un
+  autre PC), elle est abandonnée et Atlas OS quitte.
+- Rouvre Atlas OS depuis l’icône, ou en le lançant comme d’habitude. **Quitter Atlas OS** (icône ou
+  menu Fichier) le ferme pour de bon.
+- Pour quitter à la fermeture de la fenêtre, désactive **Paramètres › Téléphone › Rester disponible
+  quand la fenêtre est fermée**. Sans téléphone appairé, fermer la fenêtre quitte toujours.
+
 ## Autres plateformes
 
 `electron-builder.yml` contient des blocs `mac` et `linux` commentés, et le code de la coquille

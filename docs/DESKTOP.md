@@ -109,6 +109,22 @@ the data folder, so a second PC looks the same.
 Tests: `tests/api/backup.test.ts`, `tests/unit/electron-data.test.ts`,
 `src/components/lenses/my-data-card.test.tsx`.
 
+## Phone: closing the window (light standby)
+
+While at least one phone is paired, closing the window does not quit: Atlas OS keeps a small icon
+near the clock so the phone can still sync. Before that it prepares each phone's sealed copy of the
+plan, **stops the database and releases the data folder lock**, exactly as when quitting. Only the
+small phone server stays.
+
+- The plan is **not recomputed** in standby: a task left undone is placed again the next time you
+  open Atlas OS. The copy covers 28 days.
+- The prepared copy lives in memory only. If the data folder is opened elsewhere (another PC), it is
+  dropped and Atlas OS quits.
+- Open Atlas OS again from the icon, or by starting it as usual. **Quit Atlas OS** (icon or File
+  menu) quits for good.
+- To quit when the window closes, turn off **Settings › Phone › Stay available when the window is
+  closed**. Without a paired phone, closing the window always quits.
+
 ## Other platforms
 
 `electron-builder.yml` has commented `mac` and `linux` blocks, and the shell code already branches on
