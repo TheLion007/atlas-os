@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ApiEdge, ApiObject } from "./api-types";
+import { isPeriodName } from "./planning-request";
 import { descendantsOf } from "./project-view";
 import { norm } from "./triage";
 
@@ -623,7 +624,25 @@ export function buildProposal(
       return { type: "add_task", title: a.name, project: a.project, category: a.category };
     return a;
   };
-  const settled = actions.map(settle).filter((a): a is AssistantAction => a !== null);
+  /**
+   * A stretch of time (« Ce mois ci ») is never made into a plan or a project, whatever the model
+   * answers: the schedule is the planner's. One that really exists keeps being used.
+   */
+  const known = new Set([...ws.byId.values()].map((it) => norm(it.name).trim()));
+  const isTime = (name: string) => isPeriodName(name) && !known.has(norm(name).trim());
+  const timeless = (a: AssistantAction): AssistantAction | null => {
+    if (a.type === "create_plan") return isTime(a.name) ? null : a;
+    if (a.type === "create_project" || a.type === "create_subproject") {
+      if (isTime(a.name)) return null;
+    }
+    if (a.type === "create_project")
+      return a.plan && isTime(a.plan) ? { ...a, plan: undefined } : a;
+    return a.project && isTime(a.project) ? { ...a, project: undefined } : a;
+  };
+  const settled = actions
+    .map(settle)
+    .map((a) => a && timeless(a))
+    .filter((a): a is AssistantAction => a !== null);
   const created = (kind: NodeKind, title: string) =>
     nodes.find((n) => n.existingId === null && n.kind === kind && norm(n.title) === norm(title));
 

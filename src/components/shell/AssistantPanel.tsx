@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { describeWriteError, useCreateObject, useGraph, useProgress } from "@/client/hooks";
 import { applyProposal, undoBatch } from "@/client/assistant-apply";
@@ -14,6 +15,7 @@ import {
   type Proposal,
 } from "@/domain/assistant-plan";
 import { runAssistant } from "@/domain/assistant-run";
+import { splitPlanningRequest } from "@/domain/planning-request";
 import { POINTS_PER_TASK, batchSize, useAssistantUndo } from "@/lib/assistant-undo";
 import { AssistantProposal } from "./AssistantProposal";
 import type { ApiObject } from "@/domain/api-types";
@@ -33,6 +35,7 @@ import { useOllamaStore } from "@/lib/ollama-store";
 import { OllamaTutorial } from "../ai/OllamaTutorial";
 import { askOllama, useOllama, warmUpModel, type UseOllama } from "../ai/use-ollama";
 import { useMascotContext } from "@/lib/feedback/mascot-context";
+import { hrefKeepingState } from "./nav";
 import { useUi } from "./ui-store";
 
 /** Models already loaded into memory during this session: they are not warmed up twice. */
@@ -59,6 +62,10 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
   const create = useCreateObject();
   const pushToast = useUi((s) => s.pushToast);
   const react = useFeedback((s) => s.react);
+  const router = useRouter();
+  const params = useSearchParams();
+  // A schedule was asked for: it is already computed, so the assistant points to it.
+  const [planHint, setPlanHint] = useState(false);
   const [idea, setIdea] = useState("");
   // The context is on by default every time the assistant opens; global mode is a choice.
   const [globalMode, setGlobalMode] = useState(false);
@@ -137,6 +144,24 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
     setGroups(null);
     setReply(null);
     setAiError(null);
+    setPlanHint(false);
+  };
+
+  const showPlanHint = () => {
+    playSound("click");
+    setGroups(null);
+    setReply(null);
+    setProposal(null);
+    setAiError(null);
+    setPlanHint(true);
+    react("idle", null);
+  };
+
+  const openCalendar = () => {
+    playSound("click");
+    useUi.getState().setAssistantOpen(false);
+    const kept = hrefKeepingState("/calendar", new URLSearchParams(params.toString()));
+    router.push(`${kept}${kept.includes("?") ? "&" : "?"}view=plan`);
   };
 
   const organize = () => {
@@ -147,8 +172,15 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
       react("idle", t("assistant.emptyPage"));
       return;
     }
+    // A request for a schedule is never sorted: only what else was written is.
+    const { found, rest } = splitPlanningRequest(text);
+    if (found && !rest) {
+      showPlanHint();
+      return;
+    }
+    setPlanHint(found);
     if (aiReady) {
-      void organizeAi(text);
+      void organizeAi(rest);
       return;
     }
     setThinking(true);
@@ -158,7 +190,7 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
       if (active) {
         // Inside a context nothing is matched against other projects: it all goes here.
         playSound("create");
-        setGroups(triageInScope(triage(text, []), active));
+        setGroups(triageInScope(triage(rest, []), active));
         setThinking(false);
         react("happy", t("assistant.sorted"));
         return;
@@ -173,7 +205,7 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
         };
       });
       playSound("create");
-      setGroups(triage(text, mapped));
+      setGroups(triage(rest, mapped));
       setThinking(false);
       react("happy", t("assistant.sorted"));
     }, 700);
@@ -349,6 +381,7 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
   const ask = (kind: "week" | "urgent" | "day") => {
     playSound("click");
     setGroups(null);
+    setPlanHint(false);
     const open = nodes
       .filter((n) => n.type === "task" && (n.status === "draft" || n.status === "active"))
       .filter((n) => !inside || (inside.has(n.id) && n.id !== active?.id))
@@ -400,6 +433,13 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
   const askAi = async () => {
     const text = question.trim();
     if (!text || asking || ollama.state !== "ready" || !ollama.model) return;
+    const planning = splitPlanningRequest(text);
+    if (planning.found && !planning.rest) {
+      showPlanHint();
+      setQuestion("");
+      return;
+    }
+    setPlanHint(false);
     playSound("click");
     setGroups(null);
     setReply(null);
@@ -571,6 +611,21 @@ function AssistantMain({ ollama, scope }: { ollama: UseOllama; scope: AssistantS
               className="shrink-0 rounded-[9px] border border-border-strong px-3 py-1 text-[12px] font-semibold transition-colors hover:bg-sunk"
             >
               {t("ai.struct.stop")}
+            </button>
+          </div>
+        )}
+
+        {planHint && (
+          <div className="pop-in mt-4 flex flex-col gap-2 rounded-[14px] border border-border bg-surface px-4 py-3 shadow-card">
+            <p role="status" className="text-[13px] leading-[1.6]">
+              {t("assistant.planRedirect")}
+            </p>
+            <button
+              type="button"
+              onClick={openCalendar}
+              className="self-start rounded-[9px] bg-accent px-3 py-[6px] text-[12px] font-semibold text-on-accent transition-transform active:scale-[0.97]"
+            >
+              {t("assistant.openCalendar")}
             </button>
           </div>
         )}
