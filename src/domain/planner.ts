@@ -233,6 +233,10 @@ const toMinutes = (hhmm: string): number => {
 const toHhmm = (min: number): string =>
   `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
+/** The local `HH:MM` at which a block ends. */
+export const blockEnd = (b: Pick<PlanBlock, "start" | "minutes">): string =>
+  toHhmm(toMinutes(b.start) + b.minutes);
+
 /** Plans `tasks` from `today` on. Pure and deterministic. */
 export function buildPlan(
   tasks: readonly PlanTask[],

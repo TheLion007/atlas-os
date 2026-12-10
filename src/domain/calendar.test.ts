@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ApiEdge, ApiObject } from "./api-types";
 import {
   calendarItems,
+  hourRange,
   localParts,
   monthWeeks,
   rescheduledDetails,
@@ -87,5 +88,15 @@ describe("calendar", () => {
     expect(stepAnchor("2026-01-15", "month", -1)).toBe("2025-12-01");
     expect(stepAnchor("2026-11-15", "week", -1)).toBe("2026-11-08");
     expect(stepAnchor("2026-11-15", "day", 1)).toBe("2026-11-16");
+  });
+});
+
+describe("the hours of the week and day grids", () => {
+  it("are 07:00–21:00, widened to hold every planned block", () => {
+    expect(hourRange([])).toEqual({ first: 7, last: 21 });
+    expect(hourRange([{ start: "09:00", minutes: 240 }])).toEqual({ first: 7, last: 21 });
+    expect(hourRange([{ start: "05:30", minutes: 60 }])).toEqual({ first: 5, last: 21 });
+    expect(hourRange([{ start: "20:00", minutes: 150 }])).toEqual({ first: 7, last: 23 });
+    expect(hourRange([{ start: "23:00", minutes: 120 }])).toEqual({ first: 7, last: 24 });
   });
 });

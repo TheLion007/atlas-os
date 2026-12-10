@@ -109,6 +109,18 @@ the data folder, so a second PC looks the same.
 Tests: `tests/api/backup.test.ts`, `tests/unit/electron-data.test.ts`,
 `src/components/lenses/my-data-card.test.tsx`.
 
+## Calendar: where your planned work shows
+
+The **Month**, **Week** and **Day** views show your deadlines (full colour), your reminders (dashed)
+and the work planned for you (tinted, with a bar in the project's colour and its hour). Click a
+planned block to open its task. It is not dragged: change the task, its due date or the project order
+and the plan follows.
+
+The **Planning** view lists the same plan day by day, with why each task is there. The plan starts
+today and covers 28 days. A locked project (padlock) stays visible in **Planning** only, marked with a
+padlock: it is not in Month, Week or Day, in the .ics file, in an external calendar or on the phone.
+More in [PLANNING.md](PLANNING.md).
+
 ## Phone: closing the window (light standby)
 
 While at least one phone is paired, closing the window does not quit: Atlas OS keeps a small icon

@@ -5,7 +5,8 @@ without missing a deadline it can still meet and without loading a day beyond wh
 Everything is computed on your computer; nothing leaves it unless you turn on an external
 calendar yourself.
 
-- Where: **Calendar › Planning** (also `/calendar?view=plan`).
+- Where: **Calendar › Planning** (also `/calendar?view=plan`). The **Month**, **Week** and **Day**
+  views show the same blocks, with their hours, next to the deadlines and reminders.
 - The assistant answers "What should I do today?" from the same plan, with or without Ollama.
 
 ## How the plan is made
@@ -54,6 +55,11 @@ blocks are exactly what Atlas OS shows; the locked work only leaves an unexplain
 
 The filter runs on the server from the stored data: a request cannot ask for a locked project to be
 included. Tests: `src/domain/privacy.test.ts`, `src/domain/ics.test.ts`, `tests/api/planning.test.ts`.
+
+The Month, Week and Day views of the Calendar draw the blocks of `exportablePlan`, the function the
+ICS file, the external calendars and the phone use: locked work is not drawn there either (the
+deadlines and reminders of a locked project still are, as before). The Planning view alone lists the
+locked blocks, with a padlock.
 
 ## ICS export
 

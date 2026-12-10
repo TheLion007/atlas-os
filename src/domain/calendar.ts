@@ -134,6 +134,24 @@ export function rescheduledDetails(
   return details;
 }
 
+/**
+ * The hours the week and day grids show: 07:00–21:00, widened when a planned block starts earlier
+ * or ends later (an early start of day, or a very full one), so none is drawn outside the grid.
+ */
+export function hourRange(blocks: readonly { start: string; minutes: number }[]): {
+  first: number;
+  last: number;
+} {
+  let first = 7;
+  let last = 21;
+  for (const b of blocks) {
+    const [h, m] = b.start.split(":").map(Number) as [number, number];
+    first = Math.min(first, h);
+    last = Math.max(last, Math.min(24, Math.ceil((h * 60 + m + b.minutes) / 60)));
+  }
+  return { first, last };
+}
+
 /** Weeks (Monday first) covering the month that contains `anchor`. */
 export function monthWeeks(anchor: string): string[][] {
   const first = `${anchor.slice(0, 7)}-01`;

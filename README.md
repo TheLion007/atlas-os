@@ -14,7 +14,7 @@
 
 - **Home**: what matters today, at a glance.
 - **Projects**: plans, projects, sub-projects, tasks, deadlines and budgets, all linked together.
-- **Calendar**: deadlines and events from all your projects.
+- **Calendar**: deadlines, reminders and your planned work from all your projects, by month, week or day.
 - **Graph**: the relationships between your items, to explore visually.
 - **Map**: your projects and places on a world map.
 - **Vault**: your documents, stored inside the app's database.

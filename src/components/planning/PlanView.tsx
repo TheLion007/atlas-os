@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import type { ApiObject } from "@/domain/api-types";
 import { diffDays } from "@/domain/dates";
 import { formatFocus } from "@/domain/focus";
-import type { Plan, PlanBlock } from "@/domain/planner";
+import { blockEnd, type Plan } from "@/domain/planner";
 import { projectColor } from "@/design/palette";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/cn";
@@ -14,12 +14,6 @@ import { hrefKeepingState } from "../shell/nav";
 import { Padlock } from "./Padlock";
 
 const SHOWN_DAYS = 14;
-
-const endOf = (b: PlanBlock) => {
-  const [h, m] = b.start.split(":").map(Number) as [number, number];
-  const total = h * 60 + m + b.minutes;
-  return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-};
 
 /**
  * The planned calendar: for each of the next days, the blocks of work the planner placed, in
@@ -138,7 +132,7 @@ export function PlanView({
                         className="flex items-center gap-3 py-[7px] text-[12.5px]"
                       >
                         <span className="num w-[86px] flex-none text-[11px] text-fg-subtle">
-                          {b.start}–{endOf(b)}
+                          {b.start}–{blockEnd(b)}
                         </span>
                         <i
                           className="size-2 flex-none rounded-full"
