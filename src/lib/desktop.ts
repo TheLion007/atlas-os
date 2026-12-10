@@ -82,6 +82,12 @@ export interface AtlasData {
   runAutoBackup(): Promise<{ ok: boolean; code?: string; path?: string; skipped?: boolean }>;
 }
 
+/** Light standby: the window closed, paired phones can still sync (see electron/main.cjs). */
+export interface AtlasPhone {
+  standby(): Promise<boolean>;
+  setStandby(on: boolean): Promise<boolean>;
+}
+
 export interface AtlasDesktop {
   getInfo(): Promise<DesktopInfo>;
   openDataFolder(): Promise<string>;
@@ -91,6 +97,8 @@ export interface AtlasDesktop {
   updates?: AtlasUpdates;
   /** Absent from an older desktop shell. */
   data?: AtlasData;
+  /** Absent from an older desktop shell. */
+  phone?: AtlasPhone;
 }
 
 declare global {

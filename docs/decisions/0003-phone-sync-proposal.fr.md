@@ -147,7 +147,7 @@ disparaît._
 _Test : un petit script « faux téléphone », fourni dans le dépôt, s'appaire avec le contenu d'un QR
 et récupère le paquet depuis un autre appareil du Wi-Fi. Une clé révoquée ou fausse est refusée._
 
-**P4 — La veille légère.** À la fermeture : paquet préparé, base arrêtée, verrou libéré, petit
+**P4 — La veille légère.** ✅ Fait. À la fermeture : paquet préparé, base arrêtée, verrou libéré, petit
 serveur seul dans la zone de notification ; option pour la désactiver.
 _Test : fenêtre fermée, le verrou est libéré (un 2ᵉ PC ouvre normalement) et le « faux téléphone »
 reçoit toujours le paquet ; option désactivée, Atlas OS quitte comme aujourd'hui._

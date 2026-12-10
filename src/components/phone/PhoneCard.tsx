@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { describeWriteError } from "@/client/hooks";
 import { cancelOffer, newOffer, phoneStatus, revokePhone, type PairedPhone } from "@/client/phone";
 import { parsePairingUri } from "@/domain/phone-pairing";
+import { desktopBridge } from "@/lib/desktop";
+import { Row, Toggle } from "../lenses/settings-parts";
 import { useI18n } from "@/i18n/I18nProvider";
 import { playSound } from "@/lib/feedback/sound";
 import { ConfirmDialog } from "../create/ConfirmDialog";
@@ -26,6 +28,13 @@ export function PhoneCard() {
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [revoking, setRevoking] = useState<PairedPhone | null>(null);
+  // The standby switch exists in the desktop app only.
+  const desktop = desktopBridge()?.phone;
+  const standby = useQuery({
+    queryKey: ["phone-standby"],
+    queryFn: () => desktop!.standby(),
+    enabled: !!desktop,
+  });
   const status = useQuery({
     queryKey: KEY,
     queryFn: phoneStatus,
@@ -192,6 +201,20 @@ export function PhoneCard() {
           ))}
         </ul>
       </div>
+
+      {desktop && standby.data !== undefined && (
+        <Row title={t("phone.standby")} sub={t("phone.standbySub")}>
+          <Toggle
+            label={t("phone.standby")}
+            on={standby.data}
+            onChange={(on) =>
+              void desktop
+                .setStandby(on)
+                .then(() => qc.invalidateQueries({ queryKey: ["phone-standby"] }))
+            }
+          />
+        </Row>
+      )}
 
       <ConfirmDialog
         open={revoking !== null}

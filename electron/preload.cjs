@@ -27,6 +27,11 @@ contextBridge.exposeInMainWorld("atlasDesktop", {
   getInfo: () => ipcRenderer.invoke("atlas:info"),
   openDataFolder: () => ipcRenderer.invoke("atlas:open-data-folder"),
   notify: (title, body) => ipcRenderer.invoke("atlas:notify", title, body),
+  /** Whether closing the window leaves Atlas OS available to paired phones. */
+  phone: {
+    standby: () => ipcRenderer.invoke("atlas:phone-standby"),
+    setStandby: (on) => ipcRenderer.invoke("atlas:phone-set-standby", !!on),
+  },
   /** Updates: the state, the actions the person can take, and a subscription to changes. */
   /** "Mes données": the data folder, backups, read-only mode, the daily backup. */
   data: {

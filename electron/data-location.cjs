@@ -22,6 +22,8 @@ function readConfig(userData) {
     const raw = JSON.parse(fs.readFileSync(path.join(userData, CONFIG), "utf8"));
     return {
       dataRoot: typeof raw.dataRoot === "string" && raw.dataRoot ? raw.dataRoot : null,
+      // stay available to paired phones when the window is closed: on unless turned off
+      phoneStandby: raw.phoneStandby !== false,
       autoBackup: {
         enabled: !!raw.autoBackup?.enabled,
         folder: typeof raw.autoBackup?.folder === "string" ? raw.autoBackup.folder : null,
@@ -33,6 +35,7 @@ function readConfig(userData) {
   } catch {
     return {
       dataRoot: null,
+      phoneStandby: true,
       autoBackup: { enabled: false, folder: null, lastDay: null, lastPath: null, lastError: null },
     };
   }

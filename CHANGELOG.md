@@ -7,6 +7,13 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
 
 ### English
 
+#### Added
+
+- **Your phone can sync with the window closed.** With a phone paired, closing the window leaves a
+  small icon near the clock: the database is stopped and the data folder released, and your phone
+  still gets the plan as it was when you closed. Open Atlas OS again from the icon; to quit on close
+  as before, turn it off in **Settings › Phone**.
+
 #### Fixed
 
 - **Phone sync works in the installed app.** The phone could pair, but every sync failed: the desktop
@@ -14,6 +21,13 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
   the app). Nothing to do on the phone, and no need to pair again.
 
 ### Français
+
+#### Ajouté
+
+- **Ton téléphone se synchronise même fenêtre fermée.** Avec un téléphone appairé, fermer la fenêtre
+  laisse une petite icône près de l’horloge : la base est arrêtée et le dossier de données libéré, et
+  ton téléphone reçoit toujours le planning tel qu’il était à la fermeture. Rouvre Atlas OS depuis
+  l’icône ; pour quitter à la fermeture comme avant, désactive-le dans **Paramètres › Téléphone**.
 
 #### Corrigé
 

@@ -142,6 +142,15 @@ the addresses of its own /24 network, or **an address typed by hand**: Settings 
 "This PC's address" (for example `192.168.0.138:47613`). In both cases the phone sends a signed
 `hello` and keeps the address only if the answer's `pc.id` is its PC.
 
+## Light standby (step P4)
+
+With the window closed the database is stopped, and the phone server answers from memory
+([`electron/phone-standby.cjs`](../electron/phone-standby.cjs)): `hello` and `bundle` behave as
+below, with the same refusals; the bundle is the one prepared when the window was closed, so its
+`generatedAt` does not move; pairing is not possible. The desktop shell gets the keys and the sealed
+bundles from `GET /api/phone/standby`, which answers only to a secret the window never sees.
+Nothing changes for the phone.
+
 ## Signed requests
 
 Requests from a paired phone are signed with its key:

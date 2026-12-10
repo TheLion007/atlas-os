@@ -12,6 +12,7 @@ directories:
 # server runs as its own process and reads them from disk.
 files:
   - electron/**/*
+  - build/icon.png
   - package.json
   - "!**/*.map"
   - "!node_modules"
