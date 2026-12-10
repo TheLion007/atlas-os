@@ -1,11 +1,5 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHmac,
-  hkdfSync,
-  randomBytes,
-  timingSafeEqual,
-} from "node:crypto";
+import { chacha20poly1305 } from "@noble/ciphers/chacha.js";
+import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { contentOf, validateBundle, type PhoneBundle } from "@/domain/phone-bundle";
 
 /**
@@ -20,8 +14,9 @@ import { contentOf, validateBundle, type PhoneBundle } from "@/domain/phone-bund
  *   aad    = "atlas-phone-envelope/1|" + device + "|" + rev
  *   sealed = ChaCha20-Poly1305 (RFC 8439, 12-byte random nonce)(encKey, nonce, aad, JSON(bundle))
  *
- * Only Node's own crypto is used: no dependency. The phone side needs ChaCha20-Poly1305, HKDF and
- * HMAC-SHA256, available in every mainstream crypto library.
+ * ChaCha20-Poly1305 comes from @noble/ciphers, not from node:crypto: the desktop app runs this code
+ * under Electron, whose crypto has no "chacha20-poly1305" cipher. HKDF and HMAC-SHA256 are Node's.
+ * The phone side needs the same three, available in every mainstream crypto library.
  */
 
 export const ENVELOPE_FORMAT = "atlas-phone-envelope/1";
@@ -97,18 +92,16 @@ export function sealBundle(
   const nonce = opts.nonce ?? randomBytes(NONCE_BYTES);
   if (nonce.length !== NONCE_BYTES) throw new EnvelopeError("invalid", "The nonce is 12 bytes.");
   const rev = revisionOf(opts.key, bundle);
-  const cipher = createCipheriv("chacha20-poly1305", subKey(opts.key, "enc"), nonce, {
-    authTagLength: TAG_BYTES,
-  });
-  cipher.setAAD(aadOf(opts.device, rev), { plaintextLength: 0 });
-  const body = Buffer.concat([cipher.update(JSON.stringify(bundle), "utf8"), cipher.final()]);
+  const sealed = chacha20poly1305(subKey(opts.key, "enc"), nonce, aadOf(opts.device, rev)).encrypt(
+    Buffer.from(JSON.stringify(bundle), "utf8"),
+  );
   return {
     format: ENVELOPE_FORMAT,
     alg: "chacha20-poly1305",
     device: opts.device,
     rev,
     nonce: b64(nonce),
-    ciphertext: b64(Buffer.concat([body, cipher.getAuthTag()])),
+    ciphertext: b64(Buffer.from(sealed)),
   };
 }
 
@@ -127,15 +120,10 @@ export function openEnvelope(env: unknown, key: Buffer, device: string): PhoneBu
     throw new EnvelopeError("format", "Bad sizes.");
   let text: string;
   try {
-    const decipher = createDecipheriv("chacha20-poly1305", subKey(key, "enc"), nonce, {
-      authTagLength: TAG_BYTES,
-    });
-    decipher.setAAD(aadOf(e.device, e.rev), { plaintextLength: 0 });
-    decipher.setAuthTag(sealed.subarray(sealed.length - TAG_BYTES));
-    text = Buffer.concat([
-      decipher.update(sealed.subarray(0, sealed.length - TAG_BYTES)),
-      decipher.final(),
-    ]).toString("utf8");
+    const opened = chacha20poly1305(subKey(key, "enc"), nonce, aadOf(e.device, e.rev)).decrypt(
+      sealed,
+    );
+    text = Buffer.from(opened).toString("utf8");
   } catch {
     throw new EnvelopeError("tampered", "Wrong key, or the envelope was changed.");
   }

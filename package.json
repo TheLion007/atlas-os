@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
+    "@noble/ciphers": "^2.5.0",
     "@noble/curves": "^2.5.0",
     "@noble/hashes": "^2.5.0",
     "@radix-ui/react-dialog": "^1.1.23",
