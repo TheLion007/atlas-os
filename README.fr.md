@@ -12,7 +12,7 @@
 
 - **Accueil** : ce qui compte aujourd'hui, en un coup d'œil.
 - **Projets** : plans, projets, sous-projets, tâches, échéances et budgets, reliés entre eux.
-- **Calendrier** : échéances et événements de tous tes projets.
+- **Calendrier** : échéances, rappels et travail planifié de tous tes projets, par mois, semaine ou jour.
 - **Graphe** : les relations entre tes éléments, à explorer visuellement.
 - **Carte** : tes projets et lieux sur une carte du monde.
 - **Coffre** : tes documents, rangés dans la base de l'application.

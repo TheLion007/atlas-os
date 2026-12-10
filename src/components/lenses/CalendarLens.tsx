@@ -7,6 +7,7 @@ import { describeError, describeWriteError, useGraph, useUpdateObject } from "@/
 import { useSource } from "@/client/provider";
 import {
   calendarItems,
+  hourRange,
   monthWeeks,
   rescheduledDetails,
   stepAnchor,
@@ -15,7 +16,8 @@ import {
   type CalView,
 } from "@/domain/calendar";
 import { diffDays } from "@/domain/dates";
-import { planFromGraph, projectOrder } from "@/domain/planner";
+import { exportablePlan } from "@/domain/plan-export";
+import { blockEnd, planFromGraph, projectOrder, type PlanBlock } from "@/domain/planner";
 import { privateIds } from "@/domain/privacy";
 import { projectColor } from "@/design/palette";
 import { usePlannerStore } from "@/lib/planner-store";
@@ -29,16 +31,17 @@ import { hrefKeepingState } from "../shell/nav";
 import { useUi } from "../shell/ui-store";
 import { ErrorState, LoadingState } from "../ui/states";
 
-const FIRST_HOUR = 7;
-const LAST_HOUR = 21;
 const ROW = 44;
+/** How many entries a day of the month shows before "+N more". */
+const MONTH_ENTRIES = 4;
 type LensView = CalView | "plan";
 const VIEWS: readonly LensView[] = ["month", "week", "day", "plan"];
 
 /**
- * The Calendar, as in the design: a month (or a week, or a day) of what is due and what you set
- * a reminder for, the next deadlines on the right, and the projects you choose to see. Dragging an
- * item onto another day (or hour) rewrites the date on the object itself.
+ * The Calendar, as in the design: a month (or a week, or a day) of what is due, what you set a
+ * reminder for and the work the planner placed, the next deadlines on the right, and the projects
+ * you choose to see. Dragging a deadline or a reminder onto another day (or hour) rewrites the date
+ * on the object itself; planned work is derived, so it is not dragged.
  *
  * The "Planning" view shows the plan the planner derives from the same data (domain/planner.ts):
  * the open tasks spread over the coming days by project order, deadlines and daily load.
@@ -97,6 +100,15 @@ export function CalendarLens() {
     for (const i of items) m.set(i.day, [...(m.get(i.day) ?? []), i]);
     return m;
   }, [items]);
+  // The very blocks the .ics file, the calendar sync and the phone get (padlock applied): computed
+  // here from the same data, never stored.
+  const planned = useMemo(
+    () => exportablePlan(nodes, edges, today, settings, offset).blocks,
+    [nodes, edges, today, settings, offset],
+  );
+  const shownBlocks = planned.filter((b) => !b.projectId || !hidden.has(b.projectId));
+  const blocksByDay = new Map<string, PlanBlock[]>();
+  for (const b of shownBlocks) blocksByDay.set(b.day, [...(blocksByDay.get(b.day) ?? []), b]);
 
   if (graph.isPending) return <LoadingState label={t("nav.calendar")} lines={6} />;
   if (graph.isError) {
@@ -168,7 +180,7 @@ export function CalendarLens() {
     if (!item) return;
     const box = e.currentTarget.getBoundingClientRect();
     const minutes = Math.max(0, Math.round(((e.clientY - box.top) / ROW) * 4) * 15);
-    const total = FIRST_HOUR * 60 + minutes;
+    const total = firstHour * 60 + minutes;
     const time = `${String(Math.min(23, Math.floor(total / 60))).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
     move(item, day, item.kind === "reminder" ? time : null);
   };
@@ -208,6 +220,49 @@ export function CalendarLens() {
     );
   };
 
+  /** A planned block: tinted, with a solid bar, unlike a deadline (full) or a reminder (dashed). */
+  const block = (b: PlanBlock, fill: boolean) => {
+    const color = colorOf(b.projectId);
+    const when = `${b.start}–${blockEnd(b)}`;
+    const part = b.part > 1 ? ` ${t("plan.part", { part: b.part })}` : "";
+    const label = `${t("cal.planned")} ${when} · ${b.title}${part}`;
+    return (
+      <Link
+        key={`plan-${b.taskId}-${b.part}`}
+        href={href(b.taskId)}
+        title={label}
+        aria-label={label}
+        data-kind="planned"
+        onClick={() => playSound("click")}
+        className={cn(
+          "flex min-w-0 overflow-hidden rounded-[7px] border-l-[3px] px-[6px] text-[11px] text-fg transition-[transform,box-shadow] duration-200 hover:-translate-y-px hover:shadow-card",
+          fill ? "h-full flex-col leading-[1.25]" : "items-center gap-[5px] py-[3px]",
+          fill && b.minutes >= 45 && "py-[3px]",
+        )}
+        style={{
+          borderColor: color,
+          background: `color-mix(in srgb, ${color} 18%, var(--color-surface))`,
+        }}
+      >
+        {fill && b.minutes < 45 ? (
+          <span className="truncate font-semibold">
+            <span className="num font-normal text-fg-muted">{b.start}</span> {b.title}
+          </span>
+        ) : (
+          <>
+            <span className="num flex-none text-[10px] text-fg-muted">
+              {view === "day" ? when : b.start}
+            </span>
+            <span className="truncate font-semibold">
+              {b.title}
+              {part}
+            </span>
+          </>
+        )}
+      </Link>
+    );
+  };
+
   const dows = weekOf(today).map((d) => fmt(d, { weekday: "short" }).toUpperCase());
   const upcoming = all
     .filter((i) => i.day >= today && !i.done && (!i.projectId || !hidden.has(i.projectId)))
@@ -226,7 +281,14 @@ export function CalendarLens() {
     if (view !== "plan") setAnchor(stepAnchor(at, view, dir));
   };
   const columns = view === "week" ? weekDays : [at];
-  const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => FIRST_HOUR + i);
+  const { first: firstHour, last: lastHour } = hourRange(
+    columns.flatMap((d) => blocksByDay.get(d) ?? []),
+  );
+  const hours = Array.from({ length: lastHour - firstHour }, (_, i) => firstHour + i);
+  const topOf = (time: string) => {
+    const [h, m] = time.split(":").map(Number) as [number, number];
+    return Math.max(0, (h - firstHour + m / 60) * ROW);
+  };
   const iconBtn =
     "grid size-8 place-items-center rounded-[10px] border border-border-strong bg-surface transition-transform duration-200 ease-(--ease-spring) active:scale-90";
 
@@ -337,6 +399,10 @@ export function CalendarLens() {
                   {w.map((d) => {
                     const evs = byDay.get(d) ?? [];
                     const inMonth = d.startsWith(month);
+                    const entries = [
+                      ...evs.map((i) => () => pill(i, true)),
+                      ...(blocksByDay.get(d) ?? []).map((b) => () => block(b, false)),
+                    ];
                     return (
                       <div
                         key={d}
@@ -359,8 +425,8 @@ export function CalendarLens() {
                         >
                           {Number(d.slice(8))}
                         </span>
-                        {evs.slice(0, 3).map((i) => pill(i, true))}
-                        {evs.length > 3 && (
+                        {entries.slice(0, MONTH_ENTRIES).map((entry) => entry())}
+                        {entries.length > MONTH_ENTRIES && (
                           <button
                             type="button"
                             onClick={() => {
@@ -370,7 +436,7 @@ export function CalendarLens() {
                             }}
                             className="num self-start text-[10.5px] text-fg-subtle hover:text-fg"
                           >
-                            {t("cal.more", { count: evs.length - 3 })}
+                            {t("cal.more", { count: entries.length - MONTH_ENTRIES })}
                           </button>
                         )}
                       </div>
@@ -445,18 +511,32 @@ export function CalendarLens() {
                       backgroundSize: `100% ${ROW}px`,
                     }}
                   >
+                    {(blocksByDay.get(d) ?? []).map((b) => (
+                      <div
+                        key={`plan-${b.taskId}-${b.part}`}
+                        className="absolute right-1 left-1"
+                        style={{
+                          top: topOf(b.start),
+                          height: Math.max(14, (b.minutes / 60) * ROW - 2),
+                        }}
+                      >
+                        {block(b, true)}
+                      </div>
+                    ))}
                     {(byDay.get(d) ?? [])
                       .filter((i) => i.time !== null)
                       .map((i) => {
-                        const [h, m] = (i.time as string).split(":").map(Number) as [
-                          number,
-                          number,
-                        ];
-                        const top = Math.max(0, (h - FIRST_HOUR + m / 60) * ROW);
+                        const top = topOf(i.time as string);
+                        // A reminder during planned work leaves its left side readable.
+                        const over = (blocksByDay.get(d) ?? []).some(
+                          (b) =>
+                            top < topOf(b.start) + (b.minutes / 60) * ROW &&
+                            top + ROW - 6 > topOf(b.start),
+                        );
                         return (
                           <div
                             key={i.id}
-                            className="absolute right-1 left-1"
+                            className={cn("absolute right-1", over ? "left-[45%]" : "left-1")}
                             style={{ top, height: ROW - 6 }}
                           >
                             {pill(i, false)}
@@ -483,6 +563,10 @@ export function CalendarLens() {
           <span className="flex items-center gap-[6px]">
             <i className="h-[8px] w-[14px] rounded-[3px] border border-dashed border-fg-muted" />
             {t("cal.reminder")}
+          </span>
+          <span className="flex items-center gap-[6px]">
+            <i className="h-[8px] w-[14px] rounded-[3px] border-l-[3px] border-fg-muted bg-sunk" />
+            {t("cal.planned")}
           </span>
           <span className="ml-auto">{t("cal.hint")}</span>
         </div>

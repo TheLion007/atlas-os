@@ -16,6 +16,10 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
 
 #### Fixed
 
+- **The month, week and day views show your planned work.** The Calendar only showed deadlines and
+  reminders there; they now also show what the **Planning** view placed, with its hours and project
+  colour, in its own style (see the legend). It is the same calculation as the .ics file and the
+  phone, never stored, and locked projects are not in it. The “Projects shown” list applies to it.
 - **Phone sync works in the installed app.** The phone could pair, but every sync failed: the desktop
   app's encryption engine does not have the cipher the plan is sealed with (it was only tested outside
   the app). Nothing to do on the phone, and no need to pair again.
@@ -31,6 +35,11 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
 
 #### Corrigé
 
+- **Les vues Mois, Semaine et Jour affichent ton travail planifié.** Le Calendrier n’y montrait que
+  les échéances et les rappels ; elles montrent maintenant aussi ce que la vue **Planning** a placé,
+  avec ses heures et la couleur du projet, dans un style à part (voir la légende). C’est le même calcul
+  que le fichier .ics et le téléphone, jamais enregistré, et les projets verrouillés n’y sont pas. La
+  liste « Projets affichés » s’y applique.
 - **La synchro du téléphone marche dans l’appli installée.** Le téléphone s’appairait, mais chaque
   synchro échouait : le moteur de chiffrement de l’appli de bureau n’a pas l’algorithme qui scelle le
   planning (il n’avait été testé qu’en dehors de l’appli). Rien à faire sur le téléphone, pas besoin de

@@ -121,6 +121,18 @@ données, donc un deuxième PC a la même apparence.
 
 **Limites connues.** La synchro cloud n'a pas été testée avec un vrai service (seulement des dossiers ordinaires). Le journal d'activité et les préférences ne sont pas fusionnés en mode Fusionner. Après un arrêt brutal le verrou reste actif jusqu'à 2 minutes. Tout reste 100 % local : aucun compte, aucun serveur.
 
+## Calendrier : où s’affiche ton travail planifié
+
+Les vues **Mois**, **Semaine** et **Jour** montrent tes échéances (couleur pleine), tes rappels
+(pointillés) et le travail planifié pour toi (teinté, avec une barre de la couleur du projet et son
+heure). Clique sur un bloc planifié pour ouvrir sa tâche. Il ne se glisse pas : change la tâche, son
+échéance ou l’ordre des projets et le planning suit.
+
+La vue **Planning** liste le même planning jour par jour, avec la raison de chaque tâche. Le planning
+commence aujourd’hui et couvre 28 jours. Un projet verrouillé (cadenas) reste visible dans
+**Planning** seulement, marqué d’un cadenas : il n’est ni dans Mois, Semaine ou Jour, ni dans le
+fichier .ics, ni dans un agenda externe, ni sur le téléphone. Détails dans [PLANNING.md](PLANNING.md).
+
 ## Téléphone : fermer la fenêtre (veille légère)
 
 Tant qu’au moins un téléphone est appairé, fermer la fenêtre ne quitte pas : Atlas OS laisse une
