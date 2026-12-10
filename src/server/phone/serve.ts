@@ -128,3 +128,41 @@ export async function servePhone(
   if (req.rev && req.rev === envelope.rev) return { status: 304, rev: envelope.rev };
   return { status: 200, envelope };
 }
+
+export interface StandbySnapshot {
+  pcId: string;
+  phones: { device: string; key: string; envelope: Envelope }[];
+}
+
+/**
+ * Everything the desktop app needs to answer paired phones with the database stopped (step P4):
+ * one bundle of the plan as it is now, sealed once for each phone.
+ */
+export async function standbySnapshot(
+  db: Db,
+  owner: string,
+  plan: PlanRequest,
+  opts: { now?: Date; colorOf: (token: string | null, id: string) => string },
+): Promise<StandbySnapshot> {
+  const rows = await asOwner(db, owner, (tx) =>
+    tx.query<{ id: string; key: string }>(
+      "select id, key from public.phone_devices where status = 'paired' order by created_at, id",
+    ),
+  );
+  if (rows.length === 0) return { pcId: "", phones: [] };
+  const [hub] = await asOwner(db, owner, (tx) =>
+    tx.query<{ pc_id: string }>("select pc_id from public.phone_hub"),
+  );
+  const bundle = await loadPhoneBundle(db, owner, plan, {
+    now: opts.now ?? new Date(),
+    colorOf: opts.colorOf,
+  });
+  return {
+    pcId: hub!.pc_id,
+    phones: rows.map((r) => ({
+      device: r.id,
+      key: r.key,
+      envelope: sealBundle(bundle, { device: r.id, key: Buffer.from(r.key, "base64url") }),
+    })),
+  };
+}

@@ -163,3 +163,24 @@ describe("Settings › Phone", () => {
     await waitFor(() => expect(screen.queryByText("Pixel 8")).toBeNull());
   });
 });
+
+describe("Settings › Phone, in the desktop app", () => {
+  it("turns off staying available when the window is closed", async () => {
+    server();
+    let on = true;
+    const setStandby = vi.fn(async (next: boolean) => (on = next));
+    window.atlasDesktop = { phone: { standby: async () => on, setStandby } } as never;
+    try {
+      mount();
+      const toggle = await screen.findByRole("switch", {
+        name: "Rester disponible quand la fenêtre est fermée",
+      });
+      expect(toggle.getAttribute("aria-checked")).toBe("true");
+      await userEvent.click(toggle);
+      expect(setStandby).toHaveBeenCalledWith(false);
+      await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    } finally {
+      delete window.atlasDesktop;
+    }
+  });
+});

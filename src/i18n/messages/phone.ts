@@ -26,6 +26,9 @@ export const phone = area(
     "phone.address": "This PC's address",
     "phone.addressHint":
       "Where your phone reaches this PC on your Wi-Fi. Useful if it no longer finds it (new Wi-Fi, new address).",
+    "phone.standby": "Stay available when the window is closed",
+    "phone.standbySub":
+      "Closing the window keeps a small icon near the clock so your phone can still sync. The plan is updated when you open Atlas OS again.",
     "phone.list": "Paired phones",
     "phone.none": "No phone paired yet.",
     "phone.pairedOn": "Paired {when}",
@@ -65,6 +68,9 @@ export const phone = area(
     "phone.address": "Adresse de ce PC",
     "phone.addressHint":
       "Là où ton téléphone joint ce PC sur ton Wi-Fi. Utile s’il ne le retrouve plus (nouveau Wi-Fi, nouvelle adresse).",
+    "phone.standby": "Rester disponible quand la fenêtre est fermée",
+    "phone.standbySub":
+      "Fermer la fenêtre laisse une petite icône près de l’horloge : ton téléphone peut encore se synchroniser. Le planning est mis à jour quand tu rouvres Atlas OS.",
     "phone.list": "Téléphones appairés",
     "phone.none": "Aucun téléphone appairé pour l’instant.",
     "phone.pairedOn": "Appairé le {when}",

@@ -18,9 +18,11 @@ const {
   Notification,
   dialog,
   ipcMain,
+  nativeImage,
   nativeTheme,
   session,
   shell,
+  Tray,
 } = require("electron");
 const { fork } = require("node:child_process");
 const crypto = require("node:crypto");
@@ -37,10 +39,12 @@ const { applyPendingImport } = require("./pending-import.cjs");
 const autoBackup = require("./auto-backup.cjs");
 const prefsSync = require("./prefs-sync.cjs");
 const phone = require("./phone-server.cjs");
+const { standbyForward, watchData } = require("./phone-standby.cjs");
 
 const PRODUCT = "Atlas OS";
 const REPO_URL = "https://github.com/TheLion007/atlas-os";
 const TOKEN_HEADER = "x-atlas-token";
+const STANDBY_HEADER = "x-atlas-standby";
 
 const packaged = app.isPackaged;
 /** Development: `npm run electron:dev` starts `next dev` and tells us where it listens. */
@@ -101,6 +105,12 @@ let token = null;
 let quitting = false;
 /** The phone server (phone sync): listens on the local network only while a phone is paired. */
 let phoneServer = null;
+/** Light standby: null with a window, then "entering" and "on" (tray icon, no window, no database). */
+let standby = null;
+let reopenAsked = false;
+let tray = null;
+/** Only this process knows it: the local server gives the phones' keys to nobody else. */
+const standbySecret = crypto.randomBytes(24).toString("hex");
 let logStream = null;
 
 function log(line) {
@@ -180,6 +190,7 @@ async function startServer() {
       ATLAS_READONLY: readOnly ? "1" : "",
       ATLAS_MIGRATIONS_DIR: path.join(process.resourcesPath, "db", "migrations"),
       ATLAS_DESKTOP_TOKEN: token,
+      ATLAS_STANDBY_SECRET: standbySecret,
       NEXT_PUBLIC_ATLAS_FIXTURES: "",
       NEXT_TELEMETRY_DISABLED: "1",
     },
@@ -189,7 +200,7 @@ async function startServer() {
   server.once("exit", (code, signal) => {
     log(`server exited (code ${code}, signal ${signal})`);
     server = null;
-    if (!quitting) {
+    if (!quitting && !standby) {
       dialog.showErrorBox(
         PRODUCT,
         "Le moteur local d’Atlas OS s’est arrêté de façon inattendue. L’application va se fermer ; tes données sont intactes. Relance-la.",
@@ -271,6 +282,17 @@ function createWindow(url) {
       e.preventDefault();
       openExternal(target);
     }
+  });
+  // Closing the window with a phone paired leaves a light standby behind (step P4).
+  win.on("close", (e) => {
+    if (standby === "entering") return e.preventDefault();
+    if (!staysForPhones()) return;
+    e.preventDefault();
+    void enterStandby();
+  });
+  // Windows is shutting down or signing out: nothing to stay for.
+  win.on("session-end", () => {
+    quitting = true;
   });
   win.on("closed", () => {
     win = null;
@@ -507,6 +529,92 @@ async function relaunch() {
   app.exit(0);
 }
 
+// ----- light standby: the window is closed, paired phones can still sync (step P4) ---------------
+const staysForPhones = () =>
+  !quitting &&
+  !devUrl &&
+  !smokeFile &&
+  !readOnly &&
+  !!phoneServer?.listening &&
+  location.readConfig(userData).phoneStandby;
+
+/**
+ * Prepares each paired phone's sealed bundle, then stops the database and releases the device lock
+ * exactly as quitting does, keeping only the phone server. Anything unexpected quits instead.
+ */
+async function enterStandby() {
+  standby = "entering";
+  try {
+    win.hide();
+    const prefs = await currentPrefs();
+    prefsSync.saveSnapshot(dataRoot, prefs);
+    const snapshot = await api(`/api/phone/standby?${phone.plannerQueryFrom(prefs)}`, {
+      headers: { [STANDBY_HEADER]: standbySecret },
+    });
+    if (!snapshot.phones?.length) return app.quit();
+    for (let i = 0; autoBusy && i < 600; i++) await new Promise((r) => setTimeout(r, 500));
+    if (heartbeat) clearInterval(heartbeat);
+    heartbeat = null;
+    await phoneServer.stop();
+    const stopped = server ? new Promise((r) => server.once("exit", r)) : null;
+    await stopServerGracefully();
+    await Promise.race([stopped, new Promise((r) => setTimeout(r, 5000))]);
+    quitting = false;
+    origin = null;
+    token = null;
+    deviceLock.release();
+    win.destroy();
+    phoneServer = phone.createPhoneServer({
+      forward: standbyForward({
+        snapshot,
+        isStale: watchData({ lockFile: deviceLock.file, dbDir: dataDir }),
+        onStale: () => {
+          log("standby: the data was opened elsewhere, the prepared plan is dropped");
+          app.quit();
+        },
+      }),
+      log,
+    });
+    await phoneServer.start();
+    if (!phoneServer.listening) return app.quit();
+    showTray();
+    standby = "on";
+    log(
+      `standby: ${snapshot.phones.length} phone(s) can still sync; database stopped, lock released`,
+    );
+    if (reopenAsked) await reopen();
+  } catch (e) {
+    log(`standby failed, quitting instead: ${e && e.message ? e.message : e}`);
+    app.quit();
+  }
+}
+
+function showTray() {
+  const icon = nativeImage.createFromPath(path.join(__dirname, "..", "build", "icon.png"));
+  tray = new Tray(icon.resize({ width: 16, height: 16 }));
+  tray.setToolTip(`${PRODUCT} — disponible pour ton téléphone`);
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: `Ouvrir ${PRODUCT}`, click: () => void reopen() },
+      { type: "separator" },
+      { label: `Quitter ${PRODUCT}`, click: () => app.quit() },
+    ]),
+  );
+  tray.on("click", () => void reopen());
+}
+
+/** Coming back from standby is a normal start (lock, import, database): the app starts afresh. */
+async function reopen() {
+  if (standby === "entering") {
+    reopenAsked = true;
+    return;
+  }
+  log("standby: opening Atlas OS again");
+  await phoneServer.stop();
+  app.relaunch();
+  app.exit(0);
+}
+
 let autoBusy = false;
 /** The daily automatic backup: when it is due and the folder is reachable. */
 async function runAutoBackup({ force = false } = {}) {
@@ -649,6 +757,11 @@ ipcMain.handle("atlas:info", () => ({
   databaseDir: dataDir,
   packaged,
 }));
+ipcMain.handle("atlas:phone-standby", () => location.readConfig(userData).phoneStandby);
+ipcMain.handle("atlas:phone-set-standby", (_e, on) => {
+  location.writeConfig(userData, { ...location.readConfig(userData), phoneStandby: !!on });
+  return !!on;
+});
 ipcMain.handle("atlas:open-data-folder", () => shell.openPath(dataRoot));
 // A system notification (the stopwatch's break). The page's own Notification API is not used: the
 // permission handler above refuses every web permission, on purpose.
@@ -762,6 +875,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
+    if (standby) return void reopen();
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
@@ -785,7 +899,9 @@ if (!app.requestSingleInstanceLock()) {
       quitting = true;
       app.quit();
     });
-  app.on("window-all-closed", () => app.quit());
+  app.on("window-all-closed", () => {
+    if (!standby) app.quit();
+  });
   app.on("before-quit", () => {
     quitting = true;
     if (heartbeat) clearInterval(heartbeat);
