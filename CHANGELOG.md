@@ -3,6 +3,39 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## 1.4.1 — 2026-12-10 — A planning request points to the Calendar / Une demande de planning renvoie vers le Calendrier
+
+### English
+
+#### Before you update: make a backup
+
+Open **Settings › My data › Export my data** and keep the `.atlasbackup` file. 1.4.1 itself does not
+change the database; if you are coming from a version older than 1.4.0, the 1.4.0 migration is applied
+the first time 1.4.1 opens your data.
+
+#### Fixed
+
+- The Assistant no longer creates a project when you ask for a planning (for example « fais un planning
+  pour ce mois ci » became a project named « Ce mois ci »). It now sends you to **Calendar › Planning**,
+  with an **Open the Calendar** button, and says how to adjust the plan: project order, each task's effort
+  and deadline, and your work per day. Anything else you wrote with the request is still sorted.
+
+### Français
+
+#### Avant de mettre à jour : fais une sauvegarde
+
+Ouvre **Paramètres › Mes données › Exporter mes données** et garde le fichier `.atlasbackup`. La 1.4.1
+elle-même ne modifie pas la base de données ; si tu viens d’une version antérieure à la 1.4.0, la
+migration de la 1.4.0 est appliquée la première fois que la 1.4.1 ouvre tes données.
+
+#### Corrigé
+
+- L’Assistant ne crée plus de projet quand tu demandes un planning (par exemple « fais un planning pour
+  ce mois ci » devenait un projet « Ce mois ci »). Il te renvoie désormais vers **Calendrier › Planning**,
+  avec un bouton **Ouvrir le Calendrier**, et explique comment le régler : ordre des projets, effort et
+  échéance de chaque tâche, et charge de travail par jour. Le reste de ce que tu as écrit avec la demande
+  est toujours trié.
+
 ## 1.4.0 — 2026-12-09 — Stopwatch, backup code to pair a phone / Chronomètre, code de secours pour appairer un téléphone
 
 ### English
