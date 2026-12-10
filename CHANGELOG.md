@@ -3,6 +3,22 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## Unreleased / Non publié
+
+### English
+
+#### Added
+
+- The phone also receives the tasks that do not fit in the coming days, for its “Not fitting yet” list.
+  Locked projects are not in it.
+
+### Français
+
+#### Ajouté
+
+- Le téléphone reçoit aussi les tâches qui ne rentrent pas dans les prochains jours, pour sa liste
+  « Ne rentre pas encore ». Les projets verrouillés n’y sont pas.
+
 ## 1.4.2 — 2026-12-10 — The planning in every Calendar view / Le planning dans toutes les vues du Calendrier
 
 ### English

@@ -52,6 +52,8 @@ clock (`HH:MM`, 24 h). All numbers are integers.
     // deadlines ("due", all day) and reminders ("reminder", with a time or all day), not done
     { "id": "…", "kind": "due", "title": "…", "day": "2026-12-08", "time": null, "projectId": "…" },
   ],
+  // tasks that do not fit between "from" and "to", with the work left; absent when everything fits
+  "unscheduled": [{ "taskId": "…", "title": "…", "projectId": "…", "minutesLeft": 480 }],
 }
 ```
 

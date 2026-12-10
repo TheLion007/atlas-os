@@ -65,6 +65,8 @@ export interface PhoneBundle {
   days: BundleDay[];
   /** Deadlines and reminders in the covered days, not done. */
   items: BundleItem[];
+  /** Tasks that do not fit in the covered days. Absent when everything fits. */
+  unscheduled?: ExportablePlan["unscheduled"];
 }
 
 export interface BuildInput {
@@ -106,6 +108,7 @@ export function buildPhoneBundle(input: BuildInput): PhoneBundle {
   const used = new Set<string>();
   for (const b of plan.blocks) if (b.projectId) used.add(b.projectId);
   for (const i of plan.items) if (i.projectId) used.add(i.projectId);
+  for (const u of plan.unscheduled) if (u.projectId) used.add(u.projectId);
   const projects = [...plan.projectTitles]
     .filter(([id]) => used.has(id))
     .map(([id, title]) => ({ id, title, color: input.colorOf(id) }))
@@ -133,6 +136,7 @@ export function buildPhoneBundle(input: BuildInput): PhoneBundle {
         time: i.time,
         projectId: i.projectId,
       })),
+    ...(plan.unscheduled.length ? { unscheduled: plan.unscheduled.map((u) => ({ ...u })) } : {}),
   };
 }
 

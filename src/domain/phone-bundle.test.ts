@@ -99,3 +99,33 @@ describe("phone bundle", () => {
     });
   });
 });
+
+describe("phone bundle, what does not fit", () => {
+  const big = [
+    obj("home", "project", "Maison"),
+    obj("huge", "task", "Grosse tache", { effort: 60 }),
+    obj("vault", "project", "Coffre", { locked: true }),
+    obj("secret", "task", "Tache secrete", { effort: 60 }),
+  ];
+  const links = [edge("contains", "home", "huge"), edge("contains", "vault", "secret")];
+  const of = (ns: ApiObject[], es: ApiEdge[]) =>
+    buildPhoneBundle({
+      plan: exportablePlan(ns, es, "2026-12-07", { ...DEFAULT_PLANNER, horizonDays: 1 }, 60),
+      today: "2026-12-07",
+      settings: DEFAULT_PLANNER,
+      now: "2026-12-07T08:00:00.000Z",
+      colorOf: () => "#5b6cf0",
+    });
+
+  it("lists it with the work left, never from a locked project", () => {
+    const b = of(big, links);
+    expect(b.unscheduled?.map((u) => [u.taskId, u.projectId])).toEqual([["huge", "home"]]);
+    expect(b.unscheduled![0]!.minutesLeft).toBeGreaterThan(0);
+    expect(b.projects.map((p) => p.id)).toEqual(["home"]);
+    expect(JSON.stringify(b)).not.toMatch(/secret|Coffre|vault/);
+  });
+
+  it("leaves the field out when everything fits", () => {
+    expect(build()).not.toHaveProperty("unscheduled");
+  });
+});
