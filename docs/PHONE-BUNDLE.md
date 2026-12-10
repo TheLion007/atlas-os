@@ -117,7 +117,7 @@ The JSON inside the envelope does not need to be canonical; only `rev` uses the 
    Any change to the content, `rev` or `device` makes this fail: refuse the envelope.
 3. Parse the JSON and check it is an `atlas-phone-bundle/1` (see `validateBundle()`); keep it.
 
-Libraries that implement these primitives: Node `node:crypto`, `@noble/ciphers` + `@noble/hashes`
+Libraries that implement these primitives: Node `node:crypto` (not Electron's, which has no ChaCha20-Poly1305: Atlas OS uses `@noble/ciphers`), `@noble/ciphers` + `@noble/hashes`
 (JavaScript, React Native), Python `cryptography`, libsodium (`crypto_aead_chacha20poly1305_ietf`).
 The vector file was opened with Python's `cryptography` from this specification alone.
 

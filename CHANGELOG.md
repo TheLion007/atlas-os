@@ -3,6 +3,25 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## Unreleased / Non publié
+
+### English
+
+#### Fixed
+
+- **Phone sync works in the installed app.** The phone could pair, but every sync failed: the desktop
+  app's encryption engine does not have the cipher the plan is sealed with (it was only tested outside
+  the app). Nothing to do on the phone, and no need to pair again.
+
+### Français
+
+#### Corrigé
+
+- **La synchro du téléphone marche dans l’appli installée.** Le téléphone s’appairait, mais chaque
+  synchro échouait : le moteur de chiffrement de l’appli de bureau n’a pas l’algorithme qui scelle le
+  planning (il n’avait été testé qu’en dehors de l’appli). Rien à faire sur le téléphone, pas besoin de
+  l’appairer à nouveau.
+
 ## 1.4.1 — 2026-12-10 — A planning request points to the Calendar / Une demande de planning renvoie vers le Calendrier
 
 ### English
