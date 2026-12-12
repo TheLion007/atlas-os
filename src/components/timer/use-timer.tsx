@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { celebrate, useFeedback } from "@/lib/feedback/celebrate";
 import { usePrefs } from "@/lib/feedback/prefs";
 import { playSound } from "@/lib/feedback/sound";
+import { phoneSessions } from "@/client/phone";
 import { useTimer } from "@/lib/timer-store";
 import { remainingMs, SESSION_POINTS, totalMs, type Completion } from "@/domain/timer";
 import { MIN as MS_MIN, type StopwatchEvent } from "@/domain/stopwatch";
@@ -176,7 +177,17 @@ export function TimerEngine() {
   const effects = useTimerEffects();
   const onBreakEvent = useBreakEvents();
   useEffect(() => {
-    void useTimer.persist.rehydrate();
+    // What a phone timed is added to the list: at opening, then every minute.
+    const fetchPhone = () =>
+      void phoneSessions()
+        .then((r) => useTimer.getState().importSessions(r.sessions))
+        .catch(() => {});
+    let id: number | undefined;
+    void Promise.resolve(useTimer.persist.rehydrate()).then(() => {
+      fetchPhone();
+      id = window.setInterval(fetchPhone, 60_000);
+    });
+    return () => window.clearInterval(id);
   }, []);
   useEffect(() => {
     const run = () => {

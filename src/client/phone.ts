@@ -1,3 +1,4 @@
+import type { FocusSession } from "@/domain/timer";
 import { DataSourceError } from "./data-source";
 
 /** The browser side of phone pairing (step P2). The server holds the keys; the page shows the QR. */
@@ -41,6 +42,8 @@ async function call<T>(path: string, method = "GET"): Promise<T> {
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+/** What paired phones timed and sent to this PC. */
+export const phoneSessions = () => call<{ sessions: FocusSession[] }>("/api/phone/sessions");
 export const phoneStatus = () => call<PhoneStatus>("/api/phone");
 export const newOffer = () => call<NonNullable<PhoneStatus["offer"]>>("/api/phone/offer", "POST");
 export const cancelOffer = () => call<void>("/api/phone/offer", "DELETE");

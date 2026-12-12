@@ -10,11 +10,12 @@
  *   POST /phone/v1/pair     → POST /api/phone/pair     (only while a QR code is on screen)
  *   POST /phone/v1/pair-code/start | finish → /api/phone/pair-code/…  (the backup code, same rule)
  *   GET  /phone/v1/bundle   → GET  /api/phone/bundle   (signed by a paired phone; sealed answer)
+ *   POST /phone/v1/sessions → POST /api/phone/sessions (signed by a paired phone; sealed body)
  *
  * It answers only paired phones (and, during the 5 minutes a QR code is shown, the phone pairing
  * with it). Everything else — an unknown path, an unpaired or removed phone, a wrong signature,
  * pairing without a code on screen — gets the same 404, so nothing tells an outsider that Atlas OS
- * is there. Only private-network and loopback callers are served, bodies are capped at 4 KB, and
+ * is there. Only private-network and loopback callers are served, bodies are capped at 4 KB (32 KB for work sessions), and
  * each address is limited to 120 requests a minute. No dependency: Node's `http`.
  *
  * Finding the PC: no mDNS (it would need a native dependency packaged outside the app). The phone
@@ -27,6 +28,8 @@ const NOT_FOUND = { error: { code: "not_found" } };
 const SIGNED = ["x-atlas-device", "x-atlas-time", "x-atlas-nonce", "x-atlas-sig"];
 const PHONE_PORT = 47613;
 const MAX_BODY = 4 * 1024;
+// A batch of work sessions is bigger than a pairing request.
+const MAX_SESSIONS_BODY = 32 * 1024;
 const RATE_PER_MIN = 120;
 const POLL_MS = 5_000;
 // Backup-code pairing: an address that got 5 wrong tries is paused for a minute (the code itself
@@ -55,13 +58,13 @@ function send(res, status, body, headers = {}) {
   res.end(text);
 }
 
-function readBody(req) {
+function readBody(req, max = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on("data", (c) => {
       size += c.length;
-      if (size > MAX_BODY) {
+      if (size > max) {
         reject(Object.assign(new Error("too large"), { code: "too_large" }));
         req.destroy();
       } else chunks.push(c);
@@ -163,6 +166,14 @@ function createPhoneServer(opts) {
           else if (r.status === 201) fails.delete(String(peer));
         }
         return relay(res, r, { exact404: true });
+      }
+      if (req.method === "POST" && url.pathname === "/phone/v1/sessions") {
+        const body = await readBody(req, MAX_SESSIONS_BODY);
+        const r = await opts.forward("POST", "/api/phone/sessions", {
+          headers: { ...pick(req, SIGNED), "content-type": "application/json" },
+          body,
+        });
+        return relay(res, r);
       }
       if (req.method === "GET" && url.pathname === "/phone/v1/bundle") {
         const q = await plannerQuery();

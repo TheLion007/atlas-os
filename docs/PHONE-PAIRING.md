@@ -218,3 +218,23 @@ DELETE /api/phone/phones/:id    remove a phone
 
 Tests: `src/domain/phone-pairing.test.ts`, `tests/api/phone-pairing.test.ts`, `tests/api/phone-serve.test.ts`, `tests/unit/phone-server.test.ts`,
 `src/components/phone/phone-card.test.tsx`.
+
+## Sessions from the phone
+
+The phone times work sessions (timer or stopwatch) and hands them back with
+`POST /phone/v1/sessions`, signed like the other requests with `what = "sessions"`. The body is
+sealed with a key of its own direction:
+
+```
+upKey = HKDF-SHA256(key, salt = "", info = "atlas-phone/1 up", 32 bytes)
+aad   = "atlas-phone-sessions/1|" + device + "|" + time + "|" + request nonce
+body  = { "format": "atlas-phone-sessions/1", "nonce": base64url(12 bytes),
+          "ciphertext": base64url(ChaCha20-Poly1305(upKey, nonce, aad, {"sessions": [...]})) }
+```
+
+Each session: `id` (when it ended, in ms, made unique with a fraction), `day`, `from`, `to`,
+`minutes`, `projectId`, `task`. At most 40 in a request; sending one twice changes nothing. The
+answer is `{ ids, proof }` with `proof = base64url(HMAC-SHA256(upKey, "atlas-ack/1|" + request
+nonce + "|" + ids joined by ","))`; the phone marks a session as sent only when the proof holds.
+The PC answers only while Atlas OS is open (not from the standby): the phone keeps what it has not
+handed over and tries again.
