@@ -10,6 +10,7 @@ import * as objectsRoute from "@/app/api/objects/route";
 import * as bundleRoute from "@/app/api/phone/bundle/route";
 import * as helloRoute from "@/app/api/phone/hello/route";
 import * as pairRoute from "@/app/api/phone/pair/route";
+import * as sessionsRoute from "@/app/api/phone/sessions/route";
 import * as standbyRoute from "@/app/api/phone/standby/route";
 import { createOffer, revokePhone } from "@/server/phone/pairing";
 import { call, createApiHarness, type ApiHarness } from "../support/pglite-db";
@@ -55,6 +56,7 @@ describe.skipIf(!present)("the phone app syncs the plan from Atlas OS", () => {
     "GET /api/phone/hello": helloRoute.GET as never,
     "POST /api/phone/pair": pairRoute.POST as never,
     "GET /api/phone/bundle": bundleRoute.GET as never,
+    "POST /api/phone/sessions": sessionsRoute.POST as never,
   };
   const forward = async (
     method: string,
@@ -166,6 +168,57 @@ describe.skipIf(!present)("the phone app syncs the plan from Atlas OS", () => {
     expect(await revokePhone(h.db, user, mem.pairing.device)).toBe(true);
     expect(await sync()).toBe("not_recognised");
   });
+
+  it.skipIf(!existsSync(resolve(mobileDir, "src/sync/upload.ts")))(
+    "hands its timed sessions to the PC, and keeps them while the PC is on standby",
+    async () => {
+      user = h.newUser();
+      await project("Jardin", {});
+      const { uploadSessions } = await load("src/sync/upload.ts");
+      const { mem, sync } = await phone(await serve(forward));
+      expect(await sync()).toBe("ok");
+      let pending = [
+        {
+          id: "1765550000000.5",
+          day: "2026-12-12",
+          from: "14:00",
+          to: "14:25",
+          minutes: 25,
+          projectId: null,
+          task: "Tache Jardin",
+        },
+      ];
+      const send = () =>
+        uploadSessions({
+          pairing: mem.pairing,
+          pending: () => pending,
+          sent: async (ids: string[]) =>
+            void (pending = pending.filter((s) => !ids.includes(s.id))),
+          fetch,
+          now: Date.now,
+          randomBytes: (n: number) => new Uint8Array(randomBytes(n)),
+        });
+      const standby = await (
+        await standbyRoute.GET(
+          new Request("http://localhost/api/phone/standby", {
+            headers: { "x-test-user": user, "x-atlas-standby": "standby-test-secret" },
+          }),
+        )
+      ).json();
+      mem.pairing = {
+        ...mem.pairing,
+        port: await serve(standbyForward({ snapshot: standby })),
+      };
+      await send();
+      expect(pending).toHaveLength(1);
+
+      mem.pairing = { ...mem.pairing, port: await serve(forward) };
+      await send();
+      expect(pending).toHaveLength(0);
+      const got = await call(sessionsRoute.GET, "GET", "/api/phone/sessions", { user });
+      expect(got.body.sessions).toMatchObject([{ task: "Tache Jardin", minutes: 25 }]);
+    },
+  );
 
   it("syncs the same way from the PC's light standby", async () => {
     user = h.newUser();
