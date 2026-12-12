@@ -21,7 +21,7 @@ import { sameProof, sealBundle, type Envelope } from "./envelope";
  */
 
 export const MAX_SKEW_MS = 5 * 60 * 1000;
-export type SignedWhat = "get" | "hello";
+export type SignedWhat = "get" | "hello" | "sessions";
 
 export interface SignedRequest {
   device: string;
@@ -60,7 +60,7 @@ export function requestSignature(
 const notPaired = () => new ApiError(404, "not_found", "Not found.");
 
 /** Checks a signed request; returns the phone's key. Marks the phone as seen. */
-async function verify(
+export async function verify(
   db: Db,
   owner: string,
   req: SignedRequest,

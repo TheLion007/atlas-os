@@ -3,7 +3,7 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
-## Unreleased / Non publié
+## 1.5.0 — 2026-12-12 — Time worked on the phone / Le temps travaillé sur le téléphone
 
 ### English
 
@@ -11,6 +11,8 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
 
 - The phone also receives the tasks that do not fit in the coming days, for its “Not fitting yet” list.
   Locked projects are not in it.
+- Work sessions timed on a paired phone (timer or stopwatch) come back to the PC and join the
+  Timer’s list.
 
 ### Français
 
@@ -18,6 +20,8 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
 
 - Le téléphone reçoit aussi les tâches qui ne rentrent pas dans les prochains jours, pour sa liste
   « Ne rentre pas encore ». Les projets verrouillés n’y sont pas.
+- Les séances chronométrées sur un téléphone appairé (minuteur ou chronomètre) reviennent sur le PC
+  et rejoignent la liste du Minuteur.
 
 ## 1.4.2 — 2026-12-10 — The planning in every Calendar view / Le planning dans toutes les vues du Calendrier
 

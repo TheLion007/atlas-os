@@ -87,6 +87,8 @@ interface TimerStore {
   setSwSettings: (patch: Partial<StopwatchSettings>, now: number) => void;
   /** Corrects the duration of a recorded session. */
   editSession: (id: string, minutes: number) => void;
+  /** Adds sessions timed elsewhere (a paired phone); one already here keeps what it says. */
+  importSessions: (incoming: FocusSession[]) => void;
 }
 
 function recordWork(s: TimerStore, done: StopwatchResult | null): Partial<TimerStore> {
@@ -207,6 +209,14 @@ export const useTimer = create<TimerStore>()(
         set((s) => {
           const swSettings = cleanSettings({ ...s.swSettings, ...patch });
           return { swSettings, stopwatch: applySettings(s.stopwatch, now, swSettings) };
+        }),
+      importSessions: (incoming) =>
+        set((s) => {
+          const known = new Set(s.sessions.map((x) => x.id));
+          const added = incoming.filter((x) => !known.has(x.id));
+          if (added.length === 0) return {};
+          const sessions = [...s.sessions, ...added].sort((a, b) => Number(a.id) - Number(b.id));
+          return { sessions: sessions.slice(-KEEP) };
         }),
       editSession: (id, minutes) =>
         set((s) => ({
