@@ -3,7 +3,7 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
-## Unreleased / Non publié
+## 1.5.0 — 2026-12-12 — Time worked on the phone / Le temps travaillé sur le téléphone
 
 ### English
 
