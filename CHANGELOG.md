@@ -12,7 +12,10 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
 - **Task intensity**: light, medium (default) or heavy, chosen in the task's sheet. The plan puts at
   most one heavy task in a day (adjustable under **Calendar › Planning**), unless a deadline cannot
   wait, and says why when it goes over.
-- This version adds a database migration: **back up first** (Settings › My data › Export my data).
+- **Not finished**: a button on a task and in the plan keeps a note for next time and the time left.
+  The task comes back on your next working day, marked **Resuming**, with its note. Notes of locked
+  projects never leave the computer.
+- This version adds database migrations: **back up first** (Settings › My data › Export my data).
 
 ### Français
 
@@ -21,7 +24,10 @@ Les versions sont listées de la plus récente à la plus ancienne. Chaque entr�
 - **Intensité des tâches** : léger, moyen (par défaut) ou lourd, à choisir dans la fiche de la tâche.
   Le planning met au plus une tâche lourde par jour (réglable dans **Calendrier › Planning**), sauf
   si une échéance ne peut pas attendre, et dit pourquoi quand il dépasse.
-- Cette version ajoute une migration de la base : **fais d’abord une sauvegarde** (Paramètres › Mes
+- **Pas fini** : un bouton sur une tâche et dans le planning garde une note pour la prochaine fois et
+  le temps restant. La tâche revient au prochain jour travaillé, marquée **Reprise**, avec sa note.
+  Les notes des projets verrouillés ne quittent jamais l’ordinateur.
+- Cette version ajoute des migrations de la base : **fais d’abord une sauvegarde** (Paramètres › Mes
   données › Exporter mes données).
 
 ## 1.5.0 — 2026-12-12 — Time worked on the phone / Le temps travaillé sur le téléphone

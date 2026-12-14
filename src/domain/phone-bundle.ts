@@ -34,6 +34,9 @@ export interface BundleBlock {
   late: boolean;
   /** Only for a light or heavy task (medium is the default). Older phones ignore it. */
   intensity?: TaskIntensity;
+  /** Only for a task left unfinished and picked up again. Older phones ignore both. */
+  resume?: true;
+  note?: string;
 }
 
 export interface BundleDay {
@@ -96,6 +99,8 @@ export function buildPhoneBundle(input: BuildInput): PhoneBundle {
       reason: b.reason,
       late: b.late,
       ...(b.intensity !== "medium" ? { intensity: b.intensity } : {}),
+      ...(b.resume ? { resume: true as const } : {}),
+      ...(b.note ? { note: b.note } : {}),
     });
     byDay.set(b.day, list);
   }

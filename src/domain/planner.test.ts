@@ -50,6 +50,7 @@ const task = (id: string, o: Partial<PlanTask> = {}): PlanTask => ({
   dueFrom: null,
   minutes: 60,
   intensity: "medium",
+  resume: null,
   after: [],
   ...o,
 });
@@ -335,5 +336,47 @@ describe("task intensity", () => {
     expect(sanitizeSettings({}).heavyPerDay).toBe(1);
     expect(sanitizeSettings({ heavyPerDay: "0" }).heavyPerDay).toBe(0);
     expect(sanitizeSettings({ heavyPerDay: 99 }).heavyPerDay).toBe(3);
+  });
+});
+
+describe("tasks left unfinished", () => {
+  const resumed = (id: string, o: Partial<PlanTask> = {}) =>
+    task(id, { resume: { after: MONDAY, note: "page 2" }, ...o });
+
+  it("is not planned the day it was left, then comes before the ordinary project order", () => {
+    const plan = buildPlan([task("a"), resumed("later", { projectOrder: 3 })], MONDAY, S);
+    expect(blocksOn(plan, MONDAY).map((b) => b.taskId)).toEqual(["a"]);
+    const next = blocksOn(plan, "2026-12-08");
+    expect(next[0]).toMatchObject({ taskId: "later", resume: true, note: "page 2" });
+  });
+
+  it("waits for a working day", () => {
+    const friday = "2026-12-11";
+    const plan = buildPlan([resumed("x", { resume: { after: friday, note: "" } })], friday, S);
+    expect(plan.days.find((d) => d.blocks.length > 0)?.day).toBe("2026-12-14");
+  });
+
+  it("stays behind overdue work and deadlines", () => {
+    const plan = buildPlan(
+      [resumed("x"), task("late", { due: "2026-12-01", projectOrder: 5 })],
+      "2026-12-08",
+      S,
+    );
+    expect(blocksOn(plan, "2026-12-08").map((b) => b.taskId)).toEqual(["late", "x"]);
+  });
+
+  it("is planned for the work left, not the first estimate", () => {
+    const [t] = planTasks(
+      [
+        obj("t", "task", {
+          effort: 6,
+          remainingEffort: 1.5,
+          resumeAfter: MONDAY,
+          resumeNote: "n",
+        }),
+      ],
+      [],
+    );
+    expect(t).toMatchObject({ minutes: 90, resume: { after: MONDAY, note: "n" } });
   });
 });

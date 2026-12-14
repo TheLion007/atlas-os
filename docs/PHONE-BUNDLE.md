@@ -45,6 +45,8 @@ clock (`HH:MM`, 24 h). All numbers are integers.
           "reason": "deadline", // "overdue" | "due" | "deadline" | "priority"
           "late": false, // planned after its due date
           "intensity": "heavy", // "light" or "heavy"; absent for a medium task (the default)
+          "resume": true, // left unfinished and picked up again; absent otherwise
+          "note": "Finish the ceiling", // the note left then; absent when there is none
         },
       ],
     },

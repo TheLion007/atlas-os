@@ -21,6 +21,8 @@ export interface IcsLabels {
   project: string;
   due: string;
   part: string;
+  /** Prefix of the note of a task left unfinished, e.g. "Resuming". */
+  resume: string;
 }
 
 export interface IcsInput {
@@ -106,6 +108,7 @@ export function buildIcs(input: IcsInput): string {
       p ? `${labels.project} : ${p}` : null,
       b.due ? `${labels.due} : ${b.due}` : null,
       b.part > 1 ? `${labels.part} ${b.part}` : null,
+      b.note ? `${labels.resume} : ${b.note}` : null,
     ].filter((x): x is string => x !== null);
     lines.push(
       "BEGIN:VEVENT",

@@ -130,6 +130,17 @@ Deadlines come first: an overdue task, one due that day, or one that would other
 deadline goes over the limit, and the plan says so under its name. Only heavy and light tasks are
 marked in the plan.
 
+### Not finished
+
+**Not finished**, in a task's sheet or on its line in **Planning**, keeps a note for next time (where
+you are, the next step) and the time left. The proposed time is the task's effort (1 h without one)
+minus what the timer and the stopwatch measured on it; change it as you like. The task leaves today
+and comes back on your next working day, marked **Resuming**, with its note next to it, ahead of the
+ordinary project order (overdue work and deadlines still come first). Because the plan is recomputed,
+the time freed today is filled with other work. **Remove the note** puts the task back as before. The
+note of a locked project never goes to the phone or into the .ics file; the notes of other projects
+do, next to their task. External calendars never receive notes.
+
 ## Phone: closing the window (light standby)
 
 While at least one phone is paired, closing the window does not quit: Atlas OS keeps a small icon
