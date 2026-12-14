@@ -13,8 +13,10 @@ import {
   EVENT_KINDS,
   MEMORY_TYPES,
   OBJECT_TYPES,
+  TASK_INTENSITIES,
   TRANSACTION_KINDS,
   type EstimateUnit,
+  type TaskIntensity,
   type MemorySourceKind,
   type ObjectType,
 } from "@/domain/enums";
@@ -164,6 +166,14 @@ export const FIELDS: Record<CreatableType, readonly FieldSpec[]> = {
     ABOUT,
     STATUS,
     { name: "due", label: "form.dueDate", kind: "date", half: true },
+    {
+      name: "intensity",
+      label: "form.intensity",
+      kind: "select",
+      half: true,
+      hint: "form.intensityHint",
+      options: TASK_INTENSITIES.map((v) => ({ value: v, label: `intensity.${v}` as MessageKey })),
+    },
     TAGS,
   ],
   milestone: [
@@ -458,6 +468,7 @@ export interface CreateContext {
 const DEFAULTS: Record<string, string> = { status: "active", level: "city", kind: "appointment" };
 /** Per-type defaults that differ from the shared ones. */
 const TYPE_DEFAULTS: Partial<Record<CreatableType, Record<string, string>>> = {
+  task: { intensity: "medium" },
   estimate: { unit: "currency", category: "other", dataKind: "actual", source: "manual" },
   transaction: { kind: "expense", source: "manual" },
   document: { kind: "other", source: "manual" },
@@ -552,7 +563,11 @@ function detailsFor(type: CreatableType, f: Record<string, string>, errors: Form
       return { description: (f.description ?? "").trim(), startDate, targetDate };
     }
     case "task":
-      return { description: (f.description ?? "").trim(), due: date("due") };
+      return {
+        description: (f.description ?? "").trim(),
+        due: date("due"),
+        intensity: (f.intensity || "medium") as TaskIntensity,
+      };
     case "milestone":
       return { date: date("date") };
     case "decision":

@@ -3,6 +3,27 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## Unreleased
+
+### English
+
+#### Added
+
+- **Task intensity**: light, medium (default) or heavy, chosen in the task's sheet. The plan puts at
+  most one heavy task in a day (adjustable under **Calendar › Planning**), unless a deadline cannot
+  wait, and says why when it goes over.
+- This version adds a database migration: **back up first** (Settings › My data › Export my data).
+
+### Français
+
+#### Ajouté
+
+- **Intensité des tâches** : léger, moyen (par défaut) ou lourd, à choisir dans la fiche de la tâche.
+  Le planning met au plus une tâche lourde par jour (réglable dans **Calendrier › Planning**), sauf
+  si une échéance ne peut pas attendre, et dit pourquoi quand il dépasse.
+- Cette version ajoute une migration de la base : **fais d’abord une sauvegarde** (Paramètres › Mes
+  données › Exporter mes données).
+
 ## 1.5.0 — 2026-12-12 — Time worked on the phone / Le temps travaillé sur le téléphone
 
 ### English

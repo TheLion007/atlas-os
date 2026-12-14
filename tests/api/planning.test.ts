@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as collection from "@/app/api/objects/route";
+import * as objectRoute from "@/app/api/objects/[id]/route";
 import * as edgesRoute from "@/app/api/edges/route";
 import * as icsRoute from "@/app/api/calendar/ics/route";
 import * as statusRoute from "@/app/api/calendar-sync/route";
@@ -305,5 +306,26 @@ describe("external calendars (optional, off by default)", () => {
     );
     expect(sync.status).toBe(409);
     expect(((await sync.json()) as { error: { code: string } }).error.code).toBe("reconnect");
+  });
+});
+
+describe("task intensity", () => {
+  it("is medium by default, is saved on the task and is checked", async () => {
+    const user = h.newUser();
+    const id = await make(user, "task", "Poncer le parquet");
+    const read = async () =>
+      (await call(objectRoute.GET, "GET", `/api/objects/${id}`, { user, id })).body.details;
+    expect((await read()).intensity).toBe("medium");
+
+    const patch = (intensity: string) =>
+      call(objectRoute.PATCH, "PATCH", `/api/objects/${id}`, {
+        user,
+        id,
+        body: { details: { intensity } },
+      });
+    expect((await patch("heavy")).status).toBe(200);
+    expect((await read()).intensity).toBe("heavy");
+    expect((await patch("enormous")).status).toBe(400);
+    expect((await read()).intensity).toBe("heavy");
   });
 });

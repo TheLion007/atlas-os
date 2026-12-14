@@ -121,6 +121,15 @@ today and covers 28 days. A locked project (padlock) stays visible in **Planning
 padlock: it is not in Month, Week or Day, in the .ics file, in an external calendar or on the phone.
 More in [PLANNING.md](PLANNING.md).
 
+### Task intensity
+
+Each task is **light**, **medium** (the default) or **heavy**: choose it in the task's sheet, or in
+its form. By default the plan puts at most one heavy task in a day and fills the rest with light and
+medium ones; change the number (or remove the limit) in **Calendar › Planning › Your days**.
+Deadlines come first: an overdue task, one due that day, or one that would otherwise miss its
+deadline goes over the limit, and the plan says so under its name. Only heavy and light tasks are
+marked in the plan.
+
 ## Phone: closing the window (light standby)
 
 While at least one phone is paired, closing the window does not quit: Atlas OS keeps a small icon

@@ -133,6 +133,15 @@ commence aujourd’hui et couvre 28 jours. Un projet verrouillé (cadenas) reste
 **Planning** seulement, marqué d’un cadenas : il n’est ni dans Mois, Semaine ou Jour, ni dans le
 fichier .ics, ni dans un agenda externe, ni sur le téléphone. Détails dans [PLANNING.md](PLANNING.md).
 
+### Intensité des tâches
+
+Chaque tâche est **légère**, **moyenne** (par défaut) ou **lourde** : tu la choisis dans la fiche de
+la tâche, ou dans son formulaire. Par défaut le planning met au plus une tâche lourde par jour et
+remplit le reste avec des légères et des moyennes ; tu changes ce nombre (ou retires la limite) dans
+**Calendrier › Planning › Tes journées**. Les échéances passent avant : une tâche en retard, à rendre
+ce jour-là, ou qui sinon raterait son échéance, dépasse la limite, et le plan le dit sous son nom.
+Seules les tâches lourdes et légères sont marquées dans le planning.
+
 ## Téléphone : fermer la fenêtre (veille légère)
 
 Tant qu’au moins un téléphone est appairé, fermer la fenêtre ne quitte pas : Atlas OS laisse une

@@ -20,6 +20,7 @@ export function planQuery(c: PlanContext, now = new Date()): URLSearchParams {
     workDays: c.settings.workDays.join(","),
     horizonDays: String(c.settings.horizonDays),
     dayStart: c.settings.dayStart,
+    heavyPerDay: String(c.settings.heavyPerDay),
     lang: c.lang,
   });
 }
