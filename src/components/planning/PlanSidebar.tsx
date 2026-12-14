@@ -5,7 +5,7 @@ import { describeWriteError, useUpdateObject } from "@/client/hooks";
 import { downloadIcs, type PlanContext } from "@/client/planning";
 import type { ApiObject } from "@/domain/api-types";
 import { formatFocus } from "@/domain/focus";
-import { moveInOrder } from "@/domain/planner";
+import { MAX_HEAVY_PER_DAY, moveInOrder } from "@/domain/planner";
 import { projectColor } from "@/design/palette";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/cn";
@@ -187,6 +187,21 @@ export function PlanSidebar({
                   {formatFocus(m)}
                 </option>
               ))}
+          </select>
+        </label>
+        <label className="flex items-center justify-between gap-2 text-[12.5px]">
+          {t("plan.heavyPerDay")}
+          <select
+            value={settings.heavyPerDay}
+            onChange={(e) => setSettings({ heavyPerDay: Number(e.target.value) })}
+            className="h-8 rounded-[9px] border border-border-strong bg-surface px-2 text-[12.5px]"
+          >
+            {Array.from({ length: MAX_HEAVY_PER_DAY }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+            <option value={0}>{t("plan.heavyNoLimit")}</option>
           </select>
         </label>
         <label className="flex items-center justify-between gap-2 text-[12.5px]">

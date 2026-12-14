@@ -16,6 +16,7 @@ import {
   MEMORY_SOURCE_KINDS,
   MEMORY_TYPES,
   SCENARIO_VARIANTS,
+  TASK_INTENSITIES,
   TRANSACTION_KINDS,
 } from "./enums";
 
@@ -100,6 +101,7 @@ export const taskDetailsSchema = z.object({
   due: isoDate.nullable().default(null),
   /** Roll-up weight. Null means the default weight. */
   effort: z.number().positive().nullable().default(null),
+  intensity: z.enum(TASK_INTENSITIES).default("medium"),
 });
 
 export const milestoneDetailsSchema = z.object({

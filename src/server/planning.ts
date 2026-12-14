@@ -35,6 +35,7 @@ export function planRequestFrom(params: URLSearchParams, now = new Date()): Plan
       workDays: params.get("workDays") ?? undefined,
       horizonDays: params.get("horizonDays") ?? undefined,
       dayStart: params.get("dayStart") ?? undefined,
+      heavyPerDay: params.get("heavyPerDay") ?? undefined,
     }),
     lang: params.get("lang") === "en" ? "en" : "fr",
   };

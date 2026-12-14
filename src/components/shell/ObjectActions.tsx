@@ -2,10 +2,12 @@
 
 import { useRef } from "react";
 import { useObjectDeletion } from "@/client/deletion";
-import { describeWriteError, useImportDocuments } from "@/client/hooks";
+import { describeWriteError, useImportDocuments, useUpdateObject } from "@/client/hooks";
 import type { ApiObject } from "@/domain/api-types";
 import { childTypesFor, isConvertible, isCreatable, quickChildren } from "@/domain/creation";
 import { MAX_FILE_BYTES } from "@/domain/documents";
+import { TASK_INTENSITIES } from "@/domain/enums";
+import { cn } from "@/lib/cn";
 import { useI18n } from "@/i18n/I18nProvider";
 import { usePeek } from "@/lib/url-state";
 import { Icon } from "../ui/Icon";
@@ -63,6 +65,47 @@ function AddDocumentButton({ object }: { object: Pick<ApiObject, "id" | "type"> 
   );
 }
 
+/** How demanding the task is, set where the task is read: the planner follows at once. */
+function IntensityPicker({ object }: { object: ApiObject }) {
+  const { t } = useI18n();
+  const update = useUpdateObject();
+  const pushToast = useUi((s) => s.pushToast);
+  const current = TASK_INTENSITIES.find((v) => v === object.details?.intensity) ?? "medium";
+
+  return (
+    <fieldset className="flex flex-wrap items-center gap-2" disabled={update.isPending}>
+      <legend className="sr-only">{t("intensity.label")}</legend>
+      <span aria-hidden="true" className="text-xs text-fg-muted">
+        {t("intensity.label")}
+      </span>
+      {TASK_INTENSITIES.map((v) => (
+        <label
+          key={v}
+          className={cn(
+            chip,
+            "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-accent",
+            v === current && "border-accent bg-accent-soft font-semibold text-accent-ink",
+          )}
+        >
+          <input
+            type="radio"
+            className="sr-only"
+            name={`intensity-${object.id}`}
+            checked={v === current}
+            onChange={() =>
+              update.mutate(
+                { id: object.id, patch: { details: { ...object.details, intensity: v } } },
+                { onError: (e) => pushToast(describeWriteError(e, t)) },
+              )
+            }
+          />
+          {t(`intensity.${v}`)}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 interface ObjectActionsProps {
   object: ApiObject;
 }
@@ -106,6 +149,7 @@ export function ObjectActions({ object }: ObjectActionsProps) {
           )}
         </div>
       )}
+      {object.type === "task" && <IntensityPicker object={object} />}
       <div className="flex flex-wrap items-center gap-2">
         {editable && (
           <button type="button" className={chip} onClick={() => openEdit(object)}>

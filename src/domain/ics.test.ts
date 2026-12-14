@@ -61,6 +61,8 @@ describe("ics", () => {
           due: "2026-12-09",
           reason: "priority",
           late: false,
+          intensity: "medium",
+          beyondLimit: false,
         },
       ],
       items: [

@@ -49,6 +49,7 @@ const task = (id: string, o: Partial<PlanTask> = {}): PlanTask => ({
   due: null,
   dueFrom: null,
   minutes: 60,
+  intensity: "medium",
   after: [],
   ...o,
 });
@@ -249,7 +250,90 @@ describe("settings", () => {
       horizonDays: 28,
       dayStart: "09:00",
       defaultTaskMinutes: 60,
+      heavyPerDay: 1,
     });
     expect(sanitizeSettings({})).toEqual(DEFAULT_PLANNER);
+  });
+});
+
+describe("task intensity", () => {
+  const heavy = (id: string, o: Partial<PlanTask> = {}) => task(id, { intensity: "heavy", ...o });
+  const titles = (plan: ReturnType<typeof buildPlan>, day: string) =>
+    blocksOn(plan, day).map((b) => b.taskId);
+  const FOUR: PlannerSettings = { ...S, dailyMinutes: 240 };
+
+  it("places one heavy task a day and fills the rest with lighter ones, in project order", () => {
+    const plan = buildPlan(
+      [
+        heavy("h1"),
+        heavy("h2"),
+        task("m", { projectOrder: 1 }),
+        task("l", { projectOrder: 1, intensity: "light" }),
+      ],
+      MONDAY,
+      FOUR,
+    );
+    expect(titles(plan, MONDAY)).toEqual(["h1", "l", "m"]);
+    expect(titles(plan, "2026-12-08")).toEqual(["h2"]);
+    expect(blocksOn(plan, MONDAY)[0]).toMatchObject({ intensity: "heavy", beyondLimit: false });
+  });
+
+  it("leaves the day partly empty rather than add a second heavy task", () => {
+    const plan = buildPlan([heavy("h1"), heavy("h2")], MONDAY, FOUR);
+    expect(titles(plan, MONDAY)).toEqual(["h1"]);
+    expect(plan.days[0]?.minutes).toBe(60);
+  });
+
+  it("follows the setting, 0 meaning no limit", () => {
+    const tasks = [heavy("h1"), heavy("h2"), heavy("h3")];
+    const two = buildPlan(tasks, MONDAY, { ...FOUR, heavyPerDay: 2 });
+    expect(titles(two, MONDAY)).toEqual(["h1", "h2"]);
+    const none = buildPlan(tasks, MONDAY, { ...FOUR, heavyPerDay: 0 });
+    expect(titles(none, MONDAY)).toEqual(["h1", "h2", "h3"]);
+    expect(blocksOn(none, MONDAY).some((b) => b.beyondLimit)).toBe(false);
+  });
+
+  it("lets overdue work and what is due that day go over the limit, and says so", () => {
+    const plan = buildPlan(
+      [heavy("late", { due: "2026-12-01" }), heavy("today", { due: MONDAY }), heavy("other")],
+      MONDAY,
+      FOUR,
+    );
+    expect(titles(plan, MONDAY)).toEqual(["late", "today"]);
+    expect(blocksOn(plan, MONDAY)[1]).toMatchObject({ reason: "due", beyondLimit: true });
+  });
+
+  it("frees a heavy task from the limit when the limit alone would miss its deadline", () => {
+    // Five 2 h tasks due tomorrow with 4 h a day: only four can make it, with or without limit.
+    const tasks = ["a", "b", "c", "d", "e"].map((id) =>
+      heavy(id, { minutes: 120, due: "2026-12-08" }),
+    );
+    const free = buildPlan(tasks, MONDAY, { ...FOUR, heavyPerDay: 0 });
+    const plan = buildPlan(tasks, MONDAY, FOUR);
+    expect(plan.late).toEqual(free.late);
+    expect(titles(plan, MONDAY)).toHaveLength(2);
+    expect(blocksOn(plan, MONDAY)[1]).toMatchObject({ reason: "deadline", beyondLimit: true });
+  });
+
+  it("frees the heavy task another one waits for", () => {
+    const tasks = [
+      heavy("first", { title: "z" }),
+      heavy("other", { title: "a" }),
+      task("report", { due: "2026-12-08", after: ["first"], minutes: 240 }),
+    ];
+    const plan = buildPlan(tasks, MONDAY, FOUR);
+    expect(plan.late).toEqual([]);
+    expect(titles(plan, MONDAY)).toContain("first");
+  });
+
+  it("reads the intensity of the task, medium when it has none", () => {
+    const tasks = planTasks(
+      [obj("a", "task", { intensity: "heavy" }), obj("b", "task"), obj("c", "task", {})],
+      [],
+    );
+    expect(tasks.map((t) => t.intensity)).toEqual(["heavy", "medium", "medium"]);
+    expect(sanitizeSettings({}).heavyPerDay).toBe(1);
+    expect(sanitizeSettings({ heavyPerDay: "0" }).heavyPerDay).toBe(0);
+    expect(sanitizeSettings({ heavyPerDay: 99 }).heavyPerDay).toBe(3);
   });
 });

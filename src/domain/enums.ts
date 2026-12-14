@@ -167,3 +167,7 @@ export const DATA_SOURCES = [
   "import",
 ] as const;
 export type DataSource = (typeof DATA_SOURCES)[number];
+
+/** How demanding a task is. The planner limits the heavy ones in a day (see domain/planner.ts). */
+export const TASK_INTENSITIES = ["light", "medium", "heavy"] as const;
+export type TaskIntensity = (typeof TASK_INTENSITIES)[number];

@@ -30,6 +30,14 @@ Code: [`src/domain/planner.ts`](../src/domain/planner.ts) (pure, tested in `plan
    A task waits for the tasks it _depends on_. A task longer than what is left of a day continues
    the next day ("part 2"). What does not fit in the next 28 days is listed as "does not fit yet".
 
+4. **Intensity.** A task is light, medium (default) or heavy (`task_details.intensity`). A day holds
+   at most `heavyPerDay` heavy tasks (1 by default, up to 3, or 0 = no limit, under **Your days**);
+   the rest of the day goes to light and medium ones, still in project order. A long heavy task
+   counts on each day it runs. Deadlines come before this rule: what is overdue, due that day or
+   tight goes over the limit, and if the limit alone would make a task miss its deadline (the plan
+   with no limit keeps it), the heavy tasks involved are freed from it. Such a block says why it is
+   over the limit. A day can stay partly empty when only heavy work is left.
+
 The plan is **never stored**. It is recomputed from your data every time, so changing a rank, a
 priority, a due date or the daily load re-plans immediately, in the Planning view and in the
 assistant.

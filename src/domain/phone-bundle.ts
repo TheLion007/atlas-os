@@ -1,4 +1,5 @@
 import type { CalItem } from "./calendar";
+import type { TaskIntensity } from "./enums";
 import type { ExportablePlan } from "./plan-export";
 import type { PlanReason, PlannerSettings } from "./planner";
 
@@ -31,6 +32,8 @@ export interface BundleBlock {
   due: string | null;
   reason: PlanReason;
   late: boolean;
+  /** Only for a light or heavy task (medium is the default). Older phones ignore it. */
+  intensity?: TaskIntensity;
 }
 
 export interface BundleDay {
@@ -92,6 +95,7 @@ export function buildPhoneBundle(input: BuildInput): PhoneBundle {
       due: b.due,
       reason: b.reason,
       late: b.late,
+      ...(b.intensity !== "medium" ? { intensity: b.intensity } : {}),
     });
     byDay.set(b.day, list);
   }

@@ -157,7 +157,17 @@ export function PlanView({
                             {b.due
                               ? ` · ${t("plan.dueOn", { date: fmt(b.due, { day: "numeric", month: "short" }) })}`
                               : ""}
+                            {b.intensity !== "medium" && ` · ${t(`plan.intensity.${b.intensity}`)}`}
                           </span>
+                          {b.beyondLimit && (
+                            <span className="text-[11px] text-accent-ink">
+                              {t(
+                                b.reason === "overdue"
+                                  ? "plan.extraHeavy.overdue"
+                                  : "plan.extraHeavy.deadline",
+                              )}
+                            </span>
+                          )}
                         </span>
                         {locked && (
                           <span title={t("plan.lockedHint")} className="text-fg-subtle">

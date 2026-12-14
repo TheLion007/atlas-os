@@ -300,6 +300,7 @@ function plannerQueryFrom(prefs) {
       if (Array.isArray(s.workDays)) q.set("workDays", s.workDays.join(","));
       if (Number.isFinite(s.horizonDays)) q.set("horizonDays", String(s.horizonDays));
       if (typeof s.dayStart === "string") q.set("dayStart", s.dayStart);
+      if (Number.isFinite(s.heavyPerDay)) q.set("heavyPerDay", String(s.heavyPerDay));
     }
   } catch {
     /* defaults */

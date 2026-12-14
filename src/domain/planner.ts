@@ -1,5 +1,6 @@
 import type { ApiEdge, ApiObject } from "./api-types";
 import { addDays, diffDays } from "./dates";
+import { TASK_INTENSITIES, type TaskIntensity } from "./enums";
 import { weekdayOf } from "./history";
 import { descendantsOf } from "./project-view";
 
@@ -20,6 +21,10 @@ import { descendantsOf } from "./project-view";
  *
  * A task waits for the tasks it `depends_on`. A task larger than what is left of a day is split
  * over several days. What does not fit in the horizon is listed as `unscheduled`.
+ *
+ * Intensity: a day holds at most `heavyPerDay` heavy tasks; the rest of it is filled with light and
+ * medium ones. Deadlines come first: what is overdue, due that day or tight ignores the limit, and
+ * a heavy task that would miss a deadline only because of the limit is freed from it.
  */
 
 export interface PlannerSettings {
@@ -33,6 +38,8 @@ export interface PlannerSettings {
   dayStart: string;
   /** The length of a task that has no effort set. */
   defaultTaskMinutes: number;
+  /** How many heavy tasks a day may hold; 0 = no limit. */
+  heavyPerDay: number;
 }
 
 export const DEFAULT_PLANNER: PlannerSettings = {
@@ -41,7 +48,10 @@ export const DEFAULT_PLANNER: PlannerSettings = {
   horizonDays: 28,
   dayStart: "09:00",
   defaultTaskMinutes: 60,
+  heavyPerDay: 1,
 };
+/** The largest number of heavy tasks a day that can be asked for (above: no limit, 0). */
+export const MAX_HEAVY_PER_DAY = 3;
 
 /** No block shorter than this is planned (a sliver of a day is left empty instead). */
 export const MIN_SLICE = 15;
@@ -64,6 +74,7 @@ export interface PlanTask {
   due: string | null;
   dueFrom: "task" | "container" | null;
   minutes: number;
+  intensity: TaskIntensity;
   /** Tasks that must be planned first (`depends_on`). */
   after: string[];
 }
@@ -82,6 +93,9 @@ export interface PlanBlock {
   reason: PlanReason;
   /** Planned after its due date (it could not fit before). */
   late: boolean;
+  intensity: TaskIntensity;
+  /** A heavy task placed above the day's limit, because a deadline comes first. */
+  beyondLimit: boolean;
 }
 
 export interface PlanDay {
@@ -207,6 +221,7 @@ export function planTasks(
       due,
       dueFrom: from,
       minutes,
+      intensity: TASK_INTENSITIES.find((i) => i === n.details?.intensity) ?? "medium",
       after: after.get(n.id) ?? [],
     };
   });
@@ -244,6 +259,40 @@ export function buildPlan(
   settings: PlannerSettings = DEFAULT_PLANNER,
   projectIds: readonly string[] = [],
 ): Plan {
+  const exempt = new Set<string>();
+  const run = () => fillDays(tasks, today, settings, projectIds, exempt);
+  let plan = run();
+  if (settings.heavyPerDay === 0 || !tasks.some((t) => t.intensity === "heavy")) return plan;
+
+  // The limit never costs a deadline: what is late only because of it is freed from it (with the
+  // heavy tasks it waits for), and the days are filled again.
+  const free = new Set(
+    fillDays(tasks, today, { ...settings, heavyPerDay: 0 }, projectIds, exempt).late,
+  );
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  for (;;) {
+    const missed = plan.late.filter((id) => !free.has(id));
+    if (missed.length === 0) return plan;
+    const chain = new Set(missed);
+    for (const id of chain) for (const p of byId.get(id)?.after ?? []) chain.add(p);
+    const blocked = (t: PlanTask | undefined) => t?.intensity === "heavy" && !exempt.has(t.id);
+    let add = [...chain].filter((id) => blocked(byId.get(id)));
+    // Nothing in the chain was held back: free every heavy task that has a deadline.
+    if (add.length === 0) add = tasks.filter((t) => t.due !== null && blocked(t)).map((t) => t.id);
+    if (add.length === 0) return plan;
+    for (const id of add) exempt.add(id);
+    plan = run();
+  }
+}
+
+/** One pass over the horizon; `exempt` tasks ignore the limit of heavy tasks a day. */
+function fillDays(
+  tasks: readonly PlanTask[],
+  today: string,
+  settings: PlannerSettings,
+  projectIds: readonly string[],
+  exempt: ReadonlySet<string>,
+): Plan {
   const left = new Map(tasks.map((t) => [t.id, t.minutes]));
   const parts = new Map<string, number>();
   const lastDay = new Map<string, string>();
@@ -266,6 +315,12 @@ export function buildPlan(
     };
 
     let used = 0;
+    const heavy = new Set<string>();
+    const overLimit = (t: PlanTask) =>
+      settings.heavyPerDay > 0 &&
+      t.intensity === "heavy" &&
+      !heavy.has(t.id) &&
+      heavy.size >= settings.heavyPerDay;
     while (capacity - used >= MIN_SLICE) {
       const ready = tasks.filter(
         (t) => (left.get(t.id) ?? 0) > 0 && t.after.every((p) => doneBefore.has(p)),
@@ -294,7 +349,12 @@ export function buildPlan(
               ? "deadline"
               : "priority";
       const rank: Record<PlanReason, number> = { overdue: 0, due: 0, deadline: 1, priority: 2 };
-      ready.sort(
+      // A heavy task above the limit waits, unless its deadline cannot.
+      const open = ready.filter(
+        (t) => !overLimit(t) || exempt.has(t.id) || reasonOf(t) !== "priority",
+      );
+      if (open.length === 0) break;
+      open.sort(
         (a, b) =>
           rank[reasonOf(a)] - rank[reasonOf(b)] ||
           (reasonOf(a) === "priority" ? a.projectOrder - b.projectOrder : 0) ||
@@ -303,7 +363,9 @@ export function buildPlan(
           a.title.localeCompare(b.title) ||
           a.id.localeCompare(b.id),
       );
-      const t = ready[0] as PlanTask;
+      const t = open[0] as PlanTask;
+      const beyondLimit = overLimit(t);
+      if (t.intensity === "heavy") heavy.add(t.id);
       const remaining = left.get(t.id) as number;
       const slice = Math.min(remaining, capacity - used);
       // Do not cut a task into a sliver when a whole one could start tomorrow.
@@ -321,8 +383,11 @@ export function buildPlan(
         minutes: slice,
         part,
         due: t.due,
-        reason: reasonOf(t),
+        // Above the limit, only a deadline explains why it is there.
+        reason: beyondLimit && reasonOf(t) === "priority" ? "deadline" : reasonOf(t),
         late: t.due !== null && day > t.due,
+        intensity: t.intensity,
+        beyondLimit,
       });
       used += slice;
     }
@@ -390,5 +455,6 @@ export function sanitizeSettings(input: Partial<Record<keyof PlannerSettings, un
     horizonDays: int(input.horizonDays, 1, 90, DEFAULT_PLANNER.horizonDays),
     dayStart: start,
     defaultTaskMinutes: int(input.defaultTaskMinutes, MIN_SLICE, 8 * 60, 60),
+    heavyPerDay: int(input.heavyPerDay, 0, MAX_HEAVY_PER_DAY, DEFAULT_PLANNER.heavyPerDay),
   } satisfies PlannerSettings;
 }
