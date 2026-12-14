@@ -165,6 +165,12 @@ describe("“Not finished” from a paired phone", () => {
     });
   });
 
+  it("takes a long note whole", async () => {
+    const note = "é".repeat(6_000);
+    expect((await send({ note, base: { note, minutes: 90 } })).res.status).toBe(200);
+    expect((await journal()).at(-1).note).toHaveLength(6_000);
+  });
+
   it("refuses a signature made for something else", async () => {
     expect((await send({}, { what: "sessions" })).res.status).toBe(404);
   });

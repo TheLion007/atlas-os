@@ -18,7 +18,7 @@ export const UNFINISHED_FORMAT = "atlas-phone-unfinished/1";
 const envelope = z.object({
   format: z.literal(UNFINISHED_FORMAT),
   nonce: z.string().length(16),
-  ciphertext: z.string().min(22).max(30_000),
+  ciphertext: z.string().min(22).max(90_000),
 });
 
 const minutes = z.number().int().min(1).max(59_940);
@@ -27,7 +27,7 @@ const entry = z.object({
   id: z.string().regex(/^\d{10,16}(\.\d{1,6})?$/),
   taskId: z.uuid(),
   title: z.string().max(300),
-  note: z.string().max(2_000),
+  note: z.string().max(6_000),
   minutes,
   madeAt: z.number().int().positive().max(8.64e15),
   day: z.iso.date(),

@@ -13,7 +13,7 @@ create table if not exists public.phone_unfinished (
   id text not null check (id ~ '^[0-9]{10,16}(\.[0-9]{1,6})?$'),
   task_id uuid not null,
   task_title text not null default '' check (char_length(task_title) <= 300),
-  note text not null default '' check (char_length(note) <= 2000),
+  note text not null default '' check (char_length(note) <= 6000),
   minutes integer not null check (minutes between 1 and 59940),
   made_at timestamptz not null,
   outcome text not null check (outcome in ('applied', 'merged', 'closed', 'missing')),

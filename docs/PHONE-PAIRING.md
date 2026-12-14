@@ -250,7 +250,7 @@ body  = { "format": "atlas-phone-unfinished/1", "nonce": base64url(12 bytes),
           "ciphertext": base64url(ChaCha20-Poly1305(upKey, nonce, aad, {"entries": [entry]})) }
 ```
 
-One entry per request: `id` (as for sessions), `taskId`, `title`, `note` (at most 2000), `minutes`
+One entry per request: `id` (as for sessions), `taskId`, `title`, `note` (at most 6000), `minutes`
 (time left), `madeAt` (ms), `day`, `time`, `lang` and `base` (`note`, `minutes`: what the phone's
 copy said). The answer is the same `{ ids, proof }`. Sending an entry twice changes nothing.
 
