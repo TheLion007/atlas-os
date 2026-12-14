@@ -10,6 +10,7 @@ const L: IcsLabels = {
   project: "Projet",
   due: "Pour le",
   part: "Partie",
+  resume: "Reprise",
 };
 
 const obj = (id: string, type: ApiObject["type"], title: string, details: object = {}) =>
@@ -63,6 +64,8 @@ describe("ics", () => {
           late: false,
           intensity: "medium",
           beyondLimit: false,
+          resume: true,
+          note: "Reprendre au plan, page 2",
         },
       ],
       items: [
@@ -107,7 +110,10 @@ describe("ics", () => {
     // A block that crosses midnight ends the next day.
     expect(ics).toContain("DTSTART:20261207T233000\r\nDTEND:20261208T003000");
     expect(ics).toContain("SUMMARY:Écrire\\, relire");
-    expect(ics).toContain("DESCRIPTION:Projet : Maison\\nPour le : 2026-12-09\\nPartie 2");
+    // Lines are folded at 75 octets: unfold before reading the description.
+    expect(ics.replaceAll("\r\n ", "")).toContain(
+      "DESCRIPTION:Projet : Maison\\nPour le : 2026-12-09\\nPartie 2\\nReprise : Reprendre au plan\\, page 2",
+    );
     expect(ics).toContain("UID:plan-t1-2026-12-07-2@atlas-os.local");
     expect(ics).toContain("DTSTART;VALUE=DATE:20261209\r\nDTEND;VALUE=DATE:20261210");
     expect(ics).toContain("SUMMARY:Échéance : Lancement");

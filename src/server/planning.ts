@@ -58,6 +58,7 @@ export function icsLabels(lang: "fr" | "en"): IcsLabels {
     project: m["plan.ics.project"],
     due: m["plan.ics.due"],
     part: m["plan.ics.part"],
+    resume: m["plan.resume"],
   };
 }
 

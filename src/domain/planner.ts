@@ -25,6 +25,9 @@ import { descendantsOf } from "./project-view";
  * Intensity: a day holds at most `heavyPerDay` heavy tasks; the rest of it is filled with light and
  * medium ones. Deadlines come first: what is overdue, due that day or tight ignores the limit, and
  * a heavy task that would miss a deadline only because of the limit is freed from it.
+ *
+ * Not finished: a task left unfinished (`resumeAfter`) is planned again on a later working day, for
+ * the work that is left, just after the deadlines and before the ordinary project order.
  */
 
 export interface PlannerSettings {
@@ -75,6 +78,8 @@ export interface PlanTask {
   dueFrom: "task" | "container" | null;
   minutes: number;
   intensity: TaskIntensity;
+  /** Left unfinished: not planned until after that day, with the note to pick it up again. */
+  resume: { after: string; note: string } | null;
   /** Tasks that must be planned first (`depends_on`). */
   after: string[];
 }
@@ -96,6 +101,10 @@ export interface PlanBlock {
   intensity: TaskIntensity;
   /** A heavy task placed above the day's limit, because a deadline comes first. */
   beyondLimit: boolean;
+  /** Left unfinished before: being picked up again. */
+  resume: boolean;
+  /** The note left then ("" when none). */
+  note: string;
 }
 
 export interface PlanDay {
@@ -206,7 +215,9 @@ export function planTasks(
       after.set(e.from, [...(after.get(e.from) ?? []), e.to]);
 
   return tasks.map((n) => {
-    const effort = num(n.details?.effort);
+    const resumeAfter = str(n.details?.resumeAfter);
+    const note = typeof n.details?.resumeNote === "string" ? n.details.resumeNote : "";
+    const effort = num(n.details?.remainingEffort) ?? num(n.details?.effort);
     const minutes =
       effort === null
         ? settings.defaultTaskMinutes
@@ -222,6 +233,7 @@ export function planTasks(
       dueFrom: from,
       minutes,
       intensity: TASK_INTENSITIES.find((i) => i === n.details?.intensity) ?? "medium",
+      resume: resumeAfter ? { after: resumeAfter, note } : null,
       after: after.get(n.id) ?? [],
     };
   });
@@ -323,7 +335,10 @@ function fillDays(
       heavy.size >= settings.heavyPerDay;
     while (capacity - used >= MIN_SLICE) {
       const ready = tasks.filter(
-        (t) => (left.get(t.id) ?? 0) > 0 && t.after.every((p) => doneBefore.has(p)),
+        (t) =>
+          (left.get(t.id) ?? 0) > 0 &&
+          (t.resume === null || day > t.resume.after) &&
+          t.after.every((p) => doneBefore.has(p)),
       );
       if (ready.length === 0) break;
 
@@ -354,9 +369,12 @@ function fillDays(
         (t) => !overLimit(t) || exempt.has(t.id) || reasonOf(t) !== "priority",
       );
       if (open.length === 0) break;
+      // What is being picked up again goes just before the ordinary project order.
+      const place = (t: PlanTask) =>
+        rank[reasonOf(t)] - (t.resume !== null && reasonOf(t) === "priority" ? 0.5 : 0);
       open.sort(
         (a, b) =>
-          rank[reasonOf(a)] - rank[reasonOf(b)] ||
+          place(a) - place(b) ||
           (reasonOf(a) === "priority" ? a.projectOrder - b.projectOrder : 0) ||
           (a.due ?? "9999").localeCompare(b.due ?? "9999") ||
           a.projectOrder - b.projectOrder ||
@@ -388,6 +406,8 @@ function fillDays(
         late: t.due !== null && day > t.due,
         intensity: t.intensity,
         beyondLimit,
+        resume: t.resume !== null,
+        note: t.resume?.note ?? "",
       });
       used += slice;
     }

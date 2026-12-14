@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { playSound } from "@/lib/feedback/sound";
 import { hrefKeepingState } from "../shell/nav";
 import { Padlock } from "./Padlock";
+import { UnfinishedButton } from "./Unfinished";
 
 const SHOWN_DAYS = 14;
 
@@ -129,7 +130,7 @@ export function PlanView({
                     return (
                       <li
                         key={`${b.taskId}-${b.part}`}
-                        className="flex items-center gap-3 py-[7px] text-[12.5px]"
+                        className="group flex items-center gap-3 py-[7px] text-[12.5px]"
                       >
                         <span className="num w-[86px] flex-none text-[11px] text-fg-subtle">
                           {b.start}–{blockEnd(b)}
@@ -168,6 +169,11 @@ export function PlanView({
                               )}
                             </span>
                           )}
+                          {b.note && (
+                            <span className="line-clamp-2 text-[11.5px] break-words text-fg-muted">
+                              {t("plan.resume")} : {b.note}
+                            </span>
+                          )}
                         </span>
                         {locked && (
                           <span title={t("plan.lockedHint")} className="text-fg-subtle">
@@ -175,17 +181,39 @@ export function PlanView({
                             <span className="sr-only">{t("plan.lockedHint")}</span>
                           </span>
                         )}
+                        {byId.has(b.taskId) && (
+                          <UnfinishedButton
+                            task={byId.get(b.taskId) as ApiObject}
+                            // Always there on today's blocks; on later days it shows on the row
+                            // under the pointer or the keyboard, to keep the plan quiet.
+                            className={cn(
+                              "flex-none rounded-full border border-border px-2 py-[2px] text-[10.5px] text-fg-muted transition-opacity hover:bg-sunk hover:text-fg",
+                              n !== 0 &&
+                                "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                            )}
+                          />
+                        )}
+                        {/* The pill says "Resuming" unless something more urgent holds it. */}
+                        {b.resume && (b.late || b.reason !== "priority") && (
+                          <span className="flex-none text-[10.5px] text-fg-muted">
+                            {t("plan.resume")}
+                          </span>
+                        )}
                         <span
                           className={cn(
                             "flex-none rounded-full px-2 py-[2px] text-[10.5px]",
                             b.late
                               ? "bg-accent text-on-accent"
-                              : b.reason === "priority"
+                              : b.reason === "priority" && !b.resume
                                 ? "bg-sunk text-fg-muted"
                                 : "bg-accent-soft text-accent-ink",
                           )}
                         >
-                          {b.late ? t("plan.late") : reasonLabel[b.reason]}
+                          {b.late
+                            ? t("plan.late")
+                            : b.resume && b.reason === "priority"
+                              ? t("plan.resume")
+                              : reasonLabel[b.reason]}
                         </span>
                       </li>
                     );

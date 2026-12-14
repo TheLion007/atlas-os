@@ -169,6 +169,20 @@ describe.skipIf(!present)("the phone app syncs the plan from Atlas OS", () => {
     expect(await sync()).toBe("not_recognised");
   });
 
+  it("syncs a plan with intensity and an unfinished task's note, whatever the phone's age", async () => {
+    user = h.newUser();
+    await make("task", "Poncer", {
+      intensity: "heavy",
+      resumeAfter: "2026-01-05",
+      resumeNote: "Deuxieme couche",
+      remainingEffort: 1,
+    });
+    const { mem, sync } = await phone(await serve(forward));
+    expect(await sync()).toBe("ok");
+    const block = mem.copy.bundle.days.flatMap((d: { blocks: object[] }) => d.blocks)[0];
+    expect(block).toMatchObject({ intensity: "heavy", resume: true, note: "Deuxieme couche" });
+  });
+
   it.skipIf(!existsSync(resolve(mobileDir, "src/sync/upload.ts")))(
     "hands its timed sessions to the PC, and keeps them while the PC is on standby",
     async () => {

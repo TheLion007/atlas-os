@@ -142,6 +142,18 @@ remplit le reste avec des légères et des moyennes ; tu changes ce nombre (ou r
 ce jour-là, ou qui sinon raterait son échéance, dépasse la limite, et le plan le dit sous son nom.
 Seules les tâches lourdes et légères sont marquées dans le planning.
 
+### Pas fini
+
+**Pas fini**, dans la fiche d’une tâche ou sur sa ligne dans le **Planning**, garde une note pour la
+prochaine fois (où tu en es, la prochaine étape) et le temps qu’il reste. Le temps proposé est
+l’effort de la tâche (1 h si elle n’en a pas) moins ce que le minuteur et le chronomètre ont mesuré
+dessus ; tu le changes comme tu veux. La tâche quitte aujourd’hui et revient au prochain jour
+travaillé, marquée **Reprise**, avec sa note à côté, avant l’ordre habituel des projets (le travail en
+retard et les échéances passent toujours d’abord). Comme le planning est recalculé, le temps libéré
+aujourd’hui est rempli avec autre chose. **Retirer la note** remet la tâche comme avant. La note d’un
+projet verrouillé ne part jamais sur le téléphone ni dans le fichier .ics ; celles des autres projets,
+oui, avec leur tâche. Les agendas externes ne reçoivent jamais les notes.
+
 ## Téléphone : fermer la fenêtre (veille légère)
 
 Tant qu’au moins un téléphone est appairé, fermer la fenêtre ne quitte pas : Atlas OS laisse une

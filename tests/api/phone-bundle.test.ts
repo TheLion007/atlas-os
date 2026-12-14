@@ -15,7 +15,7 @@ import {
   revisionOf,
   sealBundle,
 } from "@/server/phone/envelope";
-import { planRequestFrom } from "@/server/planning";
+import { planIcs, planRequestFrom } from "@/server/planning";
 import { call, createApiHarness, type ApiHarness } from "../support/pglite-db";
 
 /**
@@ -235,5 +235,45 @@ describe("test vectors (the contract with the phone app)", () => {
     expect(
       openEnvelope(published.envelope, Buffer.from(published.key, "base64url"), published.device),
     ).toEqual(bundle);
+  });
+});
+
+describe("a task left unfinished", () => {
+  it("sends its note to the phone and the .ics file, never from a locked project", async () => {
+    const user = h.newUser();
+    const left = { resumeAfter: "2026-12-07", remainingEffort: 1.5, intensity: "heavy" };
+    const home = await make(user, "project", "Maison");
+    const open = await make(user, "task", "Peindre", {
+      ...left,
+      resumeNote: "Finir le plafond",
+    });
+    await link(user, "contains", home, open);
+    const vault = await make(user, "project", "Coffre", { locked: true });
+    const hidden = await make(user, "task", "Tâche cachée", {
+      ...left,
+      resumeNote: "Code du coffre",
+    });
+    await link(user, "contains", vault, hidden);
+
+    const bundle = await bundleFor(user);
+    expect(validateBundle(bundle)).toMatchObject({ ok: true });
+    const blocks = bundle.days.flatMap((d) => d.blocks);
+    expect(blocks).toEqual([
+      expect.objectContaining({
+        title: "Peindre",
+        minutes: 90,
+        resume: true,
+        note: "Finir le plafond",
+        intensity: "heavy",
+      }),
+    ]);
+    // Older phones know only these reasons: a resumed task must not invent another.
+    expect(["overdue", "due", "deadline", "priority"]).toContain(blocks[0]?.reason);
+    expect(JSON.stringify(bundle)).not.toMatch(/Coffre|cachée|Code du coffre/);
+
+    const request = planRequestFrom(new URLSearchParams("today=2026-12-07&lang=fr"));
+    const ics = (await planIcs(h.db, user, request, NOW)).replaceAll("\r\n ", "");
+    expect(ics).toContain("Reprise : Finir le plafond");
+    expect(ics).not.toMatch(/Coffre|cachée|Code du coffre/);
   });
 });

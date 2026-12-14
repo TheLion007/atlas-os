@@ -38,6 +38,16 @@ Code: [`src/domain/planner.ts`](../src/domain/planner.ts) (pure, tested in `plan
    with no limit keeps it), the heavy tasks involved are freed from it. Such a block says why it is
    over the limit. A day can stay partly empty when only heavy work is left.
 
+5. **Not finished.** A task left unfinished (`resume_note`, `remaining_effort`, `resume_after` on
+   `task_details`) is planned again on the first working day after `resume_after`, for
+   `remaining_effort` hours (`effort` keeps the first estimate), after overdue and tight work but
+   before the ordinary project order, until it is done or its note is removed. The plan is still not
+   stored: this state is on the task. The proposed time left is `effort` minus the minutes timed on
+   the task ([`src/domain/unfinished.ts`](../src/domain/unfinished.ts)); timed sessions know a task by
+   its title and project, so two tasks with the same title in one project share them. Notes go to the
+   .ics file and the phone with their block, never for a locked project, and never to an external
+   calendar.
+
 The plan is **never stored**. It is recomputed from your data every time, so changing a rank, a
 priority, a due date or the daily load re-plans immediately, in the Planning view and in the
 assistant.

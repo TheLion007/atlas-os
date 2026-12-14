@@ -7,9 +7,11 @@ import type { ApiObject } from "@/domain/api-types";
 import { childTypesFor, isConvertible, isCreatable, quickChildren } from "@/domain/creation";
 import { MAX_FILE_BYTES } from "@/domain/documents";
 import { TASK_INTENSITIES } from "@/domain/enums";
+import { formatFocus } from "@/domain/focus";
 import { cn } from "@/lib/cn";
 import { useI18n } from "@/i18n/I18nProvider";
 import { usePeek } from "@/lib/url-state";
+import { UnfinishedButton } from "../planning/Unfinished";
 import { Icon } from "../ui/Icon";
 import { useUi } from "./ui-store";
 
@@ -106,6 +108,30 @@ function IntensityPicker({ object }: { object: ApiObject }) {
   );
 }
 
+/** The note left on an unfinished task, the work left, and the button that sets them. */
+function ResumeBox({ object }: { object: ApiObject }) {
+  const { t } = useI18n();
+  const d = object.details ?? {};
+  const note = typeof d.resumeNote === "string" ? d.resumeNote : "";
+  const hours = typeof d.remainingEffort === "number" ? d.remainingEffort : null;
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {typeof d.resumeAfter === "string" && (
+        <div className="flex w-full flex-col gap-1 rounded-control border border-border bg-sunk/50 p-3 text-sm">
+          <p className="text-xs text-fg-muted">
+            {t("unfinished.sheet")}
+            {hours !== null &&
+              ` · ${t("unfinished.sheetLeft", { time: formatFocus(Math.round(hours * 60)) })}`}
+          </p>
+          {note && <p className="break-words whitespace-pre-line">{note}</p>}
+        </div>
+      )}
+      <UnfinishedButton task={object} className={chip} />
+    </div>
+  );
+}
+
 interface ObjectActionsProps {
   object: ApiObject;
 }
@@ -150,6 +176,9 @@ export function ObjectActions({ object }: ObjectActionsProps) {
         </div>
       )}
       {object.type === "task" && <IntensityPicker object={object} />}
+      {object.type === "task" && (object.status === "draft" || object.status === "active") && (
+        <ResumeBox object={object} />
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {editable && (
           <button type="button" className={chip} onClick={() => openEdit(object)}>

@@ -102,6 +102,12 @@ export const taskDetailsSchema = z.object({
   /** Roll-up weight. Null means the default weight. */
   effort: z.number().positive().nullable().default(null),
   intensity: z.enum(TASK_INTENSITIES).default("medium"),
+  /** "Not finished": where the work stands and the next step. */
+  resumeNote: text(2_000).default(""),
+  /** Hours of work left; the planner uses it instead of `effort` (the first estimate). */
+  remainingEffort: z.number().positive().nullable().default(null),
+  /** The day the task was left unfinished: it is planned again from the next working day. */
+  resumeAfter: isoDate.nullable().default(null),
 });
 
 export const milestoneDetailsSchema = z.object({
