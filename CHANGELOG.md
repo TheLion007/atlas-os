@@ -3,7 +3,7 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
-## Unreleased
+## 1.5.6 — 2026-12-14 — "Not finished" from the phone / « Pas fini » depuis le téléphone
 
 ### English
 
