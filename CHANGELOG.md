@@ -3,7 +3,7 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
-## 1.6.0 — 2026-12-14 — Intensity and "Not finished" / Intensité et « Pas fini »
+## 1.5.5 — 2026-12-14 — Intensity and "Not finished" / Intensité et « Pas fini »
 
 ### English
 
