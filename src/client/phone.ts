@@ -42,6 +42,17 @@ async function call<T>(path: string, method = "GET"): Promise<T> {
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+export interface PhoneNote {
+  id: string;
+  title: string;
+  note: string;
+  minutes: number;
+  outcome: "applied" | "merged" | "closed" | "missing";
+  receivedAt: number;
+}
+
+/** The "Not finished" entries phones sent lately. */
+export const phoneUnfinished = () => call<{ entries: PhoneNote[] }>("/api/phone/unfinished");
 /** What paired phones timed and sent to this PC. */
 export const phoneSessions = () => call<{ sessions: FocusSession[] }>("/api/phone/sessions");
 export const phoneStatus = () => call<PhoneStatus>("/api/phone");

@@ -141,6 +141,12 @@ the time freed today is filled with other work. **Remove the note** puts the tas
 note of a locked project never goes to the phone or into the .ics file; the notes of other projects
 do, next to their task. External calendars never receive notes.
 
+**From the phone** (phone app 1.0 or newer): the phone sends “Not finished” at its next sync, while
+Atlas OS is open, and the window says so. If you had also changed it on the PC in between, nothing is
+thrown away: both notes and both times are kept in the note, and the more recent one counts for the
+plan. A task you finished or deleted in the meantime is not reopened; the note and time are filed on
+it.
+
 ## Phone: closing the window (light standby)
 
 While at least one phone is paired, closing the window does not quit: Atlas OS keeps a small icon

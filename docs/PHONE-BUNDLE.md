@@ -66,6 +66,11 @@ different version and must be refused.
 
 `minutes` counts only what is in the bundle: a locked block leaves a gap in the times, nothing else.
 
+`tasks` (Atlas OS 1.5.6 and newer) holds, by task id and only for the tasks planned in `days`:
+`intensity`, `effort` and `left` (minutes, `left` null unless declared), `note`, `since` (the day the
+task was created) and `sessions` (`[id, minutes]` of the time already measured on it). The phone
+starts “Not finished” from these; a PC that sends no `tasks` cannot receive it.
+
 ## Envelope (what travels)
 
 ```json

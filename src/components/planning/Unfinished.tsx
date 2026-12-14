@@ -108,7 +108,7 @@ function Form({ task, onClose }: { task: ApiObject; onClose: () => void }) {
         {t("unfinished.note")}
         <textarea
           rows={3}
-          maxLength={2000}
+          maxLength={6000}
           autoFocus
           value={note}
           onChange={(e) => setNote(e.target.value)}
