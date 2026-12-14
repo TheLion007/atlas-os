@@ -9,6 +9,7 @@ import { celebrate, useFeedback } from "@/lib/feedback/celebrate";
 import { usePrefs } from "@/lib/feedback/prefs";
 import { playSound } from "@/lib/feedback/sound";
 import { phoneSessions } from "@/client/phone";
+import { usePhoneNotes } from "./use-phone-notes";
 import { useTimer } from "@/lib/timer-store";
 import { remainingMs, SESSION_POINTS, totalMs, type Completion } from "@/domain/timer";
 import { MIN as MS_MIN, type StopwatchEvent } from "@/domain/stopwatch";
@@ -174,6 +175,7 @@ export function useTimerToggle(): () => void {
  * session or a break when its time is up (also when the tab was asleep and just woke).
  */
 export function TimerEngine() {
+  usePhoneNotes();
   const effects = useTimerEffects();
   const onBreakEvent = useBreakEvents();
   useEffect(() => {

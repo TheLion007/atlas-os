@@ -103,7 +103,7 @@ export const taskDetailsSchema = z.object({
   effort: z.number().positive().nullable().default(null),
   intensity: z.enum(TASK_INTENSITIES).default("medium"),
   /** "Not finished": where the work stands and the next step. */
-  resumeNote: text(2_000).default(""),
+  resumeNote: text(6_000).default(""),
   /** Hours of work left; the planner uses it instead of `effort` (the first estimate). */
   remainingEffort: z.number().positive().nullable().default(null),
   /** The day the task was left unfinished: it is planned again from the next working day. */

@@ -238,3 +238,30 @@ answer is `{ ids, proof }` with `proof = base64url(HMAC-SHA256(upKey, "atlas-ack
 nonce + "|" + ids joined by ","))`; the phone marks a session as sent only when the proof holds.
 The PC answers only while Atlas OS is open (not from the standby): the phone keeps what it has not
 handed over and tries again.
+
+## Not finished from the phone
+
+Atlas OS 1.5.6 and newer. The phone says a task is not finished with `POST /phone/v1/unfinished`,
+signed with `what = "unfinished"` and sealed with the same key as the sessions, under its own name:
+
+```
+aad   = "atlas-phone-unfinished/1|" + device + "|" + time + "|" + request nonce
+body  = { "format": "atlas-phone-unfinished/1", "nonce": base64url(12 bytes),
+          "ciphertext": base64url(ChaCha20-Poly1305(upKey, nonce, aad, {"entries": [entry]})) }
+```
+
+One entry per request: `id` (as for sessions), `taskId`, `title`, `note` (at most 2000), `minutes`
+(time left), `madeAt` (ms), `day`, `time`, `lang` and `base` (`note`, `minutes`: what the phone's
+copy said). The answer is the same `{ ids, proof }`. Sending an entry twice changes nothing.
+
+Each entry is written to the journal `phone_unfinished`, then met with the task:
+
+| The task on the PC                          | What happens                                                               |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| Its note and time are still those of `base` | The entry is applied; the task is picked up after `day`                    |
+| Changed on the PC in between                | Both are kept in the note; the later one (`madeAt` or `updated_at`) counts |
+| Done, dropped or in the trash               | Not reopened; the note and time are filed on it                            |
+| Gone for good                               | Only the journal keeps it; the window shows the note                       |
+
+A phone knows the PC can receive this from the bundle's `tasks` field. The standby does not take it:
+the phone keeps the entry and sends it when Atlas OS is open.

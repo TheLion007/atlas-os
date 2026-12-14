@@ -154,6 +154,12 @@ aujourd’hui est rempli avec autre chose. **Retirer la note** remet la tâche c
 projet verrouillé ne part jamais sur le téléphone ni dans le fichier .ics ; celles des autres projets,
 oui, avec leur tâche. Les agendas externes ne reçoivent jamais les notes.
 
+**Depuis le téléphone** (appli 1.0 ou plus récente) : le téléphone envoie « Pas fini » à la synchro
+suivante, quand Atlas OS est ouvert, et la fenêtre le signale. Si tu l’avais aussi modifié sur le PC
+entre-temps, rien n’est perdu : les deux notes et les deux temps sont gardés dans la note, et le plus
+récent compte pour le planning. Une tâche terminée ou supprimée entre-temps n’est pas rouverte ; la
+note et le temps sont rangés dessus.
+
 ## Téléphone : fermer la fenêtre (veille légère)
 
 Tant qu’au moins un téléphone est appairé, fermer la fenêtre ne quitte pas : Atlas OS laisse une

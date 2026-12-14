@@ -39,6 +39,23 @@ export interface BundleBlock {
   note?: string;
 }
 
+/**
+ * What the phone needs to offer "Not finished" on a planned task, offline: the same figures the PC
+ * starts from. Its presence in the bundle is also how the phone knows this PC can receive it.
+ */
+export interface BundleTask {
+  intensity: TaskIntensity;
+  /** The first estimate, and what was declared left if it was left unfinished before (minutes). */
+  effort: number;
+  left: number | null;
+  /** The note already on it ("" when none). */
+  note: string;
+  /** The day it was created: older sessions of the same name are not this task's. */
+  since: string;
+  /** Time already measured on it, one line per session: its id and minutes. */
+  sessions: [string, number][];
+}
+
 export interface BundleDay {
   day: string;
   /** Planned work this day can hold, in minutes (0 on a day off). */
@@ -69,6 +86,11 @@ export interface PhoneBundle {
   settings: Pick<PlannerSettings, "dailyMinutes" | "dayStart" | "workDays">;
   projects: BundleProject[];
   days: BundleDay[];
+  /**
+   * By task id, for the tasks planned in `days`. Older phones ignore it; absent from an older PC,
+   * which is how a phone knows it cannot send "Not finished".
+   */
+  tasks?: Record<string, BundleTask>;
   /** Deadlines and reminders in the covered days, not done. */
   items: BundleItem[];
   /** Tasks that do not fit in the covered days. Absent when everything fits. */
@@ -81,6 +103,8 @@ export interface BuildInput {
   settings: PlannerSettings;
   now: string;
   colorOf: (projectId: string) => string;
+  /** The figures of a planned task; only asked for tasks that may leave the PC. */
+  taskOf: (taskId: string) => BundleTask | null;
 }
 
 export function buildPhoneBundle(input: BuildInput): PhoneBundle {
@@ -114,6 +138,11 @@ export function buildPhoneBundle(input: BuildInput): PhoneBundle {
       blocks,
     };
   });
+  const tasks: Record<string, BundleTask> = {};
+  for (const b of plan.blocks) {
+    const task = tasks[b.taskId] ? null : input.taskOf(b.taskId);
+    if (task) tasks[b.taskId] = task;
+  }
   const used = new Set<string>();
   for (const b of plan.blocks) if (b.projectId) used.add(b.projectId);
   for (const i of plan.items) if (i.projectId) used.add(i.projectId);
@@ -135,6 +164,7 @@ export function buildPhoneBundle(input: BuildInput): PhoneBundle {
     },
     projects,
     days,
+    tasks,
     items: plan.items
       .filter((i) => !i.done)
       .map((i) => ({

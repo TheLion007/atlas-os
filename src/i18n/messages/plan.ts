@@ -46,6 +46,11 @@ export const plan = area(
     "unfinished.clear": "Remove the note",
     "unfinished.saved": "“{title}” is planned again from your next working day",
     "unfinished.cleared": "Note removed, plan recalculated",
+    "phoneNote.applied": "“{title}”: “Not finished” received from your phone",
+    "phoneNote.merged": "“{title}”: noted on both sides, both notes are kept",
+    "phoneNote.closed":
+      "“{title}” was already closed: the note and time from your phone are filed on it",
+    "phoneNote.missing": "A task from your phone no longer exists: “{title}”. Its note: {note}",
     "unfinished.sheet": "Not finished, to pick up again",
     "unfinished.sheetLeft": "{time} left",
     "plan.unscheduled": "Does not fit yet",
@@ -168,6 +173,12 @@ export const plan = area(
     "unfinished.clear": "Retirer la note",
     "unfinished.saved": "« {title} » sera replanifiée au prochain jour travaillé",
     "unfinished.cleared": "Note retirée, planning recalculé",
+    "phoneNote.applied": "« {title} » : « Pas fini » reçu de ton téléphone",
+    "phoneNote.merged": "« {title} » : modifiée des deux côtés, les deux notes sont gardées",
+    "phoneNote.closed":
+      "« {title} » était déjà close : la note et le temps du téléphone y sont rangés",
+    "phoneNote.missing":
+      "Une tâche vue par ton téléphone n’existe plus : « {title} ». Sa note : {note}",
     "unfinished.sheet": "Pas fini, à reprendre",
     "unfinished.sheetLeft": "reste {time}",
     "plan.unscheduled": "Ne rentre pas encore",

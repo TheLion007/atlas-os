@@ -3,6 +3,22 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## Unreleased
+
+### English
+
+- **Not finished from the phone** (phone app 1.0): the phone's note and time left reach the task at
+  the next sync, and the plan picks it up again. A change made on both sides keeps both.
+- This version adds a database migration: **back up first** (Settings › My data › Export my data).
+
+### Français
+
+- **« Pas fini » depuis le téléphone** (appli 1.0) : la note et le temps restant du téléphone arrivent
+  sur la tâche à la synchro suivante, et le planning la reprend. Une modification faite des deux côtés
+  garde les deux.
+- Cette version ajoute une migration de base : **fais une sauvegarde avant** (Paramètres › Mes
+  données › Exporter mes données).
+
 ## 1.5.5 — 2026-12-14 — Intensity and "Not finished" / Intensité et « Pas fini »
 
 ### English
