@@ -21,7 +21,7 @@ import { sameProof, sealBundle, type Envelope } from "./envelope";
  */
 
 export const MAX_SKEW_MS = 5 * 60 * 1000;
-export type SignedWhat = "get" | "hello" | "sessions" | "unfinished";
+export type SignedWhat = "get" | "hello" | "sessions" | "unfinished" | "done";
 
 export interface SignedRequest {
   device: string;

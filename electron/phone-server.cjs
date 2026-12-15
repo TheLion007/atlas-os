@@ -12,6 +12,7 @@
  *   GET  /phone/v1/bundle   → GET  /api/phone/bundle   (signed by a paired phone; sealed answer)
  *   POST /phone/v1/sessions → POST /api/phone/sessions (signed by a paired phone; sealed body)
  *   POST /phone/v1/unfinished → POST /api/phone/unfinished (the same, "Not finished" on a task)
+ *   POST /phone/v1/done → POST /api/phone/done (the same, a task done)
  *
  * It answers only paired phones (and, during the 5 minutes a QR code is shown, the phone pairing
  * with it). Everything else — an unknown path, an unpaired or removed phone, a wrong signature,
@@ -32,6 +33,7 @@ const MAX_BODY = 4 * 1024;
 // A batch of work sessions is bigger than a pairing request, and two long notes more still.
 const MAX_SESSIONS_BODY = 32 * 1024;
 const MAX_UNFINISHED_BODY = 96 * 1024;
+const MAX_DONE_BODY = 16 * 1024;
 const RATE_PER_MIN = 120;
 const POLL_MS = 5_000;
 // Backup-code pairing: an address that got 5 wrong tries is paused for a minute (the code itself
@@ -171,9 +173,15 @@ function createPhoneServer(opts) {
       }
       if (
         req.method === "POST" &&
-        (url.pathname === "/phone/v1/sessions" || url.pathname === "/phone/v1/unfinished")
+        (url.pathname === "/phone/v1/sessions" ||
+          url.pathname === "/phone/v1/unfinished" ||
+          url.pathname === "/phone/v1/done")
       ) {
-        const max = url.pathname.endsWith("/unfinished") ? MAX_UNFINISHED_BODY : MAX_SESSIONS_BODY;
+        const max = url.pathname.endsWith("/unfinished")
+          ? MAX_UNFINISHED_BODY
+          : url.pathname.endsWith("/done")
+            ? MAX_DONE_BODY
+            : MAX_SESSIONS_BODY;
         const body = await readBody(req, max);
         const r = await opts.forward("POST", url.pathname.replace("/phone/v1/", "/api/phone/"), {
           headers: { ...pick(req, SIGNED), "content-type": "application/json" },

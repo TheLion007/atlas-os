@@ -50,6 +50,7 @@ const build = () =>
     settings: DEFAULT_PLANNER,
     now: "2026-12-07T08:00:00.000Z",
     taskOf: () => null,
+    doneToday: [],
     colorOf: () => "#5b6cf0",
   });
 
@@ -116,6 +117,7 @@ describe("phone bundle, what does not fit", () => {
       settings: DEFAULT_PLANNER,
       now: "2026-12-07T08:00:00.000Z",
       taskOf: () => null,
+      doneToday: [],
       colorOf: () => "#5b6cf0",
     });
 

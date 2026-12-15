@@ -3,6 +3,25 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## 1.6.0 — 2026-12-15 — "Done" from the phone / « Terminé » depuis le téléphone
+
+### English
+
+- **Done from the phone** (phone app 1.1): a task finished on the phone is closed on the PC at the
+  next sync, and the work journal counts it.
+- The phone now also learns which tasks were finished today, so a finished task stays in its day
+  instead of being replaced by a new one.
+- This version adds a database migration: **back up first** (Settings › My data › Export my data).
+
+### Français
+
+- **« Terminé » depuis le téléphone** (appli 1.1) : une tâche terminée sur le téléphone est close sur
+  le PC à la synchro suivante, et le journal de travail la compte.
+- Le téléphone apprend aussi quelles tâches ont été terminées aujourd'hui : une tâche terminée reste
+  dans sa journée au lieu d'être remplacée par une nouvelle.
+- Cette version ajoute une migration de base : **fais une sauvegarde avant** (Paramètres › Mes
+  données › Exporter mes données).
+
 ## 1.5.6 — 2026-12-14 — "Not finished" from the phone / « Pas fini » depuis le téléphone
 
 ### English

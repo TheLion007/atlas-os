@@ -265,3 +265,19 @@ Each entry is written to the journal `phone_unfinished`, then met with the task:
 
 A phone knows the PC can receive this from the bundle's `tasks` field. The standby does not take it:
 the phone keeps the entry and sends it when Atlas OS is open.
+
+## Done from the phone
+
+Atlas OS 1.6.0 and newer. The phone says a task is done with `POST /phone/v1/done`, signed with
+`what = "done"` and sealed like "Not finished", under its own name (`atlas-phone-done/1` in the
+additional data and in `format`). One entry per request: `id` (as for sessions), `taskId`, `title`,
+`madeAt` (ms), `day`, `time` and `lang`. The answer is the same `{ ids, proof }`; sending an entry
+twice changes nothing.
+
+Each entry is written to the journal `phone_done`; the task is then closed (status `done`, which
+also writes the work journal) if it was still open. A task already closed, dropped or gone is left
+as it is.
+
+A phone knows the PC can receive this from the bundle's `done` field (an array, empty when nothing
+was finished today). The standby does not take it: the phone keeps the entry and sends it when
+Atlas OS is open.

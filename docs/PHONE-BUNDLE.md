@@ -71,6 +71,12 @@ different version and must be refused.
 task was created) and `sessions` (`[id, minutes]` of the time already measured on it). The phone
 starts “Not finished” from these; a PC that sends no `tasks` cannot receive it.
 
+`done` (Atlas OS 1.6.0 and newer) lists the tasks finished on `today`, whether on the PC or from the
+phone, so that the phone can keep them in the day instead of showing a new task in their place:
+`taskId`, `title`, `projectId`, `intensity`, `minutes` (planned), `worked` (timed today, minutes)
+and `at` (ISO, UTC). A task of a locked project, or the locked project itself, is never in it. It is
+an array even when empty: its presence tells the phone that this PC can receive "Done".
+
 ## Envelope (what travels)
 
 ```json
