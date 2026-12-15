@@ -30,7 +30,7 @@ describe.skipIf(!process.env.ATLAS_PHONE_LIVE)("the live phone server", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "atlas-live-"));
     process.env.ATLAS_DATA_ROOT = dir;
     const user = h.newUser();
-    const made = await seed(user);
+    const made = await seed(user, { crowd: process.env.ATLAS_PHONE_CROWD === "1" });
     const phones = phoneServer.createPhoneServer({
       forward: phoneForward(() => user),
       plannerQuery: () => PLANNER,
@@ -59,6 +59,17 @@ describe.skipIf(!process.env.ATLAS_PHONE_LIVE)("the live phone server", () => {
             task: await made.details(),
             journal: await made.journal(),
             sessions: await made.sessions(),
+            done: (
+              await h.pg.query<{ task_id: string; outcome: string }>(
+                "select task_id, outcome from public.phone_done order by received_at",
+              )
+            ).rows,
+            ids: [made.task, ...made.crowd],
+            statuses: Object.fromEntries(
+              await Promise.all(
+                [made.task, ...made.crowd].map(async (id) => [id, await made.status(id)] as const),
+              ),
+            ),
           });
         }
         if (req.url === "/edit") {
