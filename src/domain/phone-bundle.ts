@@ -56,6 +56,24 @@ export interface BundleTask {
   sessions: [string, number][];
 }
 
+/**
+ * A task finished today, kept in the day so that nothing replaces it (Atlas OS 1.6.0 and newer).
+ * Its presence in the bundle, even as an empty list, is how the phone knows this PC can receive
+ * "Done" from it.
+ */
+export interface BundleDone {
+  taskId: string;
+  title: string;
+  projectId: string | null;
+  intensity: TaskIntensity;
+  /** What was planned for it (minutes). */
+  minutes: number;
+  /** What was timed on it today (minutes; 0 when nothing was). */
+  worked: number;
+  /** When it was closed (ISO, UTC). */
+  at: string;
+}
+
 export interface BundleDay {
   day: string;
   /** Planned work this day can hold, in minutes (0 on a day off). */
@@ -91,6 +109,8 @@ export interface PhoneBundle {
    * which is how a phone knows it cannot send "Not finished".
    */
   tasks?: Record<string, BundleTask>;
+  /** Tasks finished on `today`, locked projects left out. Absent from a PC older than 1.6.0. */
+  done?: BundleDone[];
   /** Deadlines and reminders in the covered days, not done. */
   items: BundleItem[];
   /** Tasks that do not fit in the covered days. Absent when everything fits. */
@@ -105,6 +125,8 @@ export interface BuildInput {
   colorOf: (projectId: string) => string;
   /** The figures of a planned task; only asked for tasks that may leave the PC. */
   taskOf: (taskId: string) => BundleTask | null;
+  /** Tasks finished today, already without anything the padlock protects. */
+  doneToday: readonly BundleDone[];
 }
 
 export function buildPhoneBundle(input: BuildInput): PhoneBundle {
@@ -146,6 +168,7 @@ export function buildPhoneBundle(input: BuildInput): PhoneBundle {
   const used = new Set<string>();
   for (const b of plan.blocks) if (b.projectId) used.add(b.projectId);
   for (const i of plan.items) if (i.projectId) used.add(i.projectId);
+  for (const d of input.doneToday) if (d.projectId) used.add(d.projectId);
   for (const u of plan.unscheduled) if (u.projectId) used.add(u.projectId);
   const projects = [...plan.projectTitles]
     .filter(([id]) => used.has(id))
@@ -165,6 +188,7 @@ export function buildPhoneBundle(input: BuildInput): PhoneBundle {
     projects,
     days,
     tasks,
+    done: input.doneToday.map((d) => ({ ...d })),
     items: plan.items
       .filter((i) => !i.done)
       .map((i) => ({

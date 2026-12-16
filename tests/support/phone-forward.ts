@@ -8,6 +8,7 @@ import * as pairRoute from "@/app/api/phone/pair/route";
 import * as codeFinishRoute from "@/app/api/phone/pair-code/finish/route";
 import * as codeStartRoute from "@/app/api/phone/pair-code/start/route";
 import * as statusRoute from "@/app/api/phone/route";
+import * as doneRoute from "@/app/api/phone/done/route";
 import * as sessionsRoute from "@/app/api/phone/sessions/route";
 import * as unfinishedRoute from "@/app/api/phone/unfinished/route";
 import { call } from "./pglite-db";
@@ -22,6 +23,7 @@ const ROUTES: Record<string, unknown> = {
   "GET /api/phone/bundle": bundleRoute.GET,
   "POST /api/phone/sessions": sessionsRoute.POST,
   "POST /api/phone/unfinished": unfinishedRoute.POST,
+  "POST /api/phone/done": doneRoute.POST,
 };
 
 export function phoneForward(owner: () => string, opts: { without?: string[] } = {}) {
@@ -50,7 +52,7 @@ export function phoneForward(owner: () => string, opts: { without?: string[] } =
  * Made-up data: a project with a 2 hour task, and a locked project whose words ("SECRET") must
  * never reach a phone.
  */
-export async function seed(user: string) {
+export async function seed(user: string, opts: { crowd?: boolean } = {}) {
   const make = async (type: string, title: string, details: object = {}) => {
     const r = await call(objectsRoute.POST as never, "POST", "/api/objects", {
       user,
@@ -69,6 +71,20 @@ export async function seed(user: string) {
   const project = await make("project", "Boutique", { planRank: 1 });
   const task = await make("task", "Fiches produits", { effort: 2, intensity: "heavy" });
   await contains(project, task);
+  // A busy day: more work than one day holds, so that finishing a task makes the PC plan another.
+  const crowd: string[] = [];
+  if (opts.crowd)
+    for (const title of [
+      "Devis peintre",
+      "Mise en ligne",
+      "Photos produits",
+      "Facture client",
+      "Reunion equipe",
+    ]) {
+      const id = await make("task", title, { effort: 2 });
+      await contains(project, id);
+      crowd.push(id);
+    }
   const secret = await make("project", "SECRET projet", { planRank: 2, locked: true });
   const secretTask = await make("task", "SECRET tache", {
     resumeNote: "SECRET note",
@@ -81,8 +97,13 @@ export async function seed(user: string) {
   return {
     project,
     task,
+    crowd,
     secretTask,
     get,
+    async status(id: string): Promise<string> {
+      const r = await call(get, "GET", `/api/objects/${id}`, { user, id });
+      return r.body.status;
+    },
     async details(): Promise<Record<string, any>> {
       const r = await call(get, "GET", `/api/objects/${task}`, { user, id: task });
       return r.body.details;
