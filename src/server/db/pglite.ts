@@ -195,12 +195,25 @@ export function localDbDir(): string {
  */
 export function createPgliteDb(dir: string = localDbDir()): Db {
   const globals = globalThis as unknown as { __atlasPglite?: Promise<PGlite> };
-  globals.__atlasPglite ??= (async () => {
-    acquireLock(dir);
-    const pg = new PGlite(dir, { extensions: { pg_trgm } });
-    await prepareDatabase(pg);
-    return pg;
-  })();
+  if (!globals.__atlasPglite) {
+    const opening = (async () => {
+      acquireLock(dir);
+      const pg = new PGlite(dir, { extensions: { pg_trgm } });
+      try {
+        await prepareDatabase(pg);
+      } catch (e) {
+        await pg.close().catch(() => undefined);
+        throw e;
+      }
+      return pg;
+    })();
+    globals.__atlasPglite = opening;
+    // A failed opening is not kept: the old server may still be shutting down for a moment after
+    // an update, and the next request must be able to try again instead of failing until restart.
+    opening.catch(() => {
+      if (globals.__atlasPglite === opening) globals.__atlasPglite = undefined;
+    });
+  }
   const ready = globals.__atlasPglite;
   const lazy = async <R>(fn: (pg: PGlite) => Promise<R>) => fn(await ready);
   return {

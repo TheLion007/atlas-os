@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -51,5 +51,20 @@ describe("the local database on a new PC", () => {
     const db = createPgliteDb(join(dir, "atlas-pgdata"));
     await expect(db.query("select 1")).rejects.toThrow(/migrations were not found/);
     globals.__atlasPglite = undefined;
+  }, 60_000);
+});
+
+describe("the local database when another process still holds it", () => {
+  it("opens as soon as the other process has gone, without restarting", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "atlas-db-"));
+    dirs.push(dir);
+    const data = join(dir, "atlas-pgdata");
+    // A live process that is not this one: the parent of the test run.
+    writeFileSync(`${data}.lock`, String(process.ppid));
+    const db = createPgliteDb(data);
+    await expect(db.query("select 1")).rejects.toThrow(/already open in another process/);
+    unlinkSync(`${data}.lock`);
+    const again = createPgliteDb(data);
+    expect((await again.query<{ n: number }>("select 1 as n"))[0]?.n).toBe(1);
   }, 60_000);
 });
