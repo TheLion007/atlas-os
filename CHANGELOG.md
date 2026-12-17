@@ -3,6 +3,23 @@
 Versions are listed newest first. Each entry is in English, then in French.
 Les versions sont listées de la plus récente à la plus ancienne. Chaque entrée est en anglais, puis en français.
 
+## 1.6.1 — 2026-12-17 — Fix: "Could not load your data" after an update / Correctif : « Impossible de charger vos données » après une mise à jour
+
+### English
+
+- **Fixed:** after an update, the new server could start while the old one was still stopping. The
+  first opening of the database was refused and that refusal was kept until restart: nothing loaded
+  and every import was refused. A refused opening is now tried again on the next request.
+- No data is changed; no migration.
+
+### Français
+
+- **Corrigé :** après une mise à jour, le nouveau serveur pouvait démarrer pendant que l'ancien
+  s'arrêtait encore. La première ouverture de la base était refusée et ce refus restait jusqu'au
+  redémarrage : rien ne se chargeait et tout import était refusé. Une ouverture refusée est
+  maintenant retentée à la requête suivante.
+- Aucune donnée n'est modifiée ; pas de migration.
+
 ## 1.6.0 — 2026-12-15 — "Done" from the phone / « Terminé » depuis le téléphone
 
 ### English
